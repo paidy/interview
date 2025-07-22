@@ -6,10 +6,17 @@ import cats.syntax.applicative._
 import cats.syntax.either._
 import forex.domain.{ Price, Rate, Timestamp }
 import forex.services.rates.errors._
+import java.time.OffsetDateTime
 
 class OneFrameDummy[F[_]: Applicative] extends Algebra[F] {
 
   override def get(pair: Rate.Pair): F[Error Either Rate] =
-    Rate(pair, Price(BigDecimal(100)), Timestamp.now).asRight[Error].pure[F]
+    Rate(
+      pair,
+      Price(BigDecimal(100)),
+      Price(BigDecimal(110)),
+      Price(BigDecimal(105)),
+      Timestamp(OffsetDateTime.now)
+    ).asRight[Error].pure[F]
 
 }

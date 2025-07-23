@@ -9,6 +9,7 @@ object Dependencies {
     val http4s     = "0.22.15"
     val circe      = "0.14.2"
     val pureConfig = "0.17.4"
+    val catsCaffeine = "0.9.3"
 
     val kindProjector  = "0.13.2"
     val logback        = "1.2.3"
@@ -34,6 +35,9 @@ object Dependencies {
     lazy val circeParser     = circe("circe-parser")
     lazy val pureConfig      = "com.github.pureconfig" %% "pureconfig" % Versions.pureConfig
 
+    lazy val http4sClient      = http4s("http4s-client")
+    lazy val http4sBlazeClient = http4s("http4s-blaze-client")
+
     // Compiler plugins
     lazy val kindProjector = "org.typelevel" %% "kind-projector" % Versions.kindProjector cross CrossVersion.full
 
@@ -45,5 +49,8 @@ object Dependencies {
     lazy val scalaCheck     = "org.scalacheck"    %% "scalacheck"      % Versions.scalaCheck
     lazy val catsScalaCheck = "io.chrisdavenport" %% "cats-scalacheck" % Versions.catsScalaCheck
   }
+
+  val munitCatsEffect = "org.typelevel" %% "munit-cats-effect-2" % "1.0.7" % Test
+  val http4sTesting = "org.http4s" %% "http4s-laws" % Versions.http4s % Test
 
 }

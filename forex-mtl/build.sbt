@@ -1,9 +1,13 @@
 import Dependencies._
+import Dependencies.Libraries._
+
+ThisBuild / scalaVersion := "2.13.12"
+dependencyOverrides += "org.scala-lang" % "scala-library" % "2.13.12"
+dependencyOverrides += "org.typelevel" %% "cats-effect" % "2.5.5"
 
 name := "forex"
 version := "1.0.1"
 
-scalaVersion := "2.13.12"
 scalacOptions ++= Seq(
   "-deprecation", // Emit warning and location for usages of deprecated APIs.
   "-encoding",
@@ -50,20 +54,21 @@ resolvers +=
   "Sonatype OSS Snapshots" at "https://oss.sonatype.org/content/repositories/snapshots"
 
 libraryDependencies ++= Seq(
-  compilerPlugin(Libraries.kindProjector),
-  Libraries.cats,
-  Libraries.catsEffect,
-  Libraries.fs2,
-  Libraries.http4sDsl,
-  Libraries.http4sServer,
-  Libraries.http4sCirce,
-  Libraries.circeCore,
-  Libraries.circeGeneric,
-  Libraries.circeGenericExt,
-  Libraries.circeParser,
-  Libraries.pureConfig,
-  Libraries.logback,
-  Libraries.scalaTest      % Test,
-  Libraries.scalaCheck     % Test,
-  Libraries.catsScalaCheck % Test
+  http4sDsl,
+  http4sServer,
+  http4sClient,
+  http4sBlazeClient,
+  http4sCirce,
+  circeCore,
+  circeGeneric,
+  circeGenericExt,
+  circeParser,
+  pureConfig,
+  logback,
+  munitCatsEffect,
+  http4sTesting
 )
+
+addCompilerPlugin(kindProjector)
+
+Test / classLoaderLayeringStrategy := ClassLoaderLayeringStrategy.Flat

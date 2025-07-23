@@ -149,6 +149,7 @@ curl "http://localhost:8081/rates?pair=INVALID"
 **Test Results**
 ```bash
 sbt test
+```
 <img width="564" height="157" alt="image" src="https://github.com/user-attachments/assets/e8e9ae5d-cbf2-404d-901d-c8c2581751ad" />
 
 

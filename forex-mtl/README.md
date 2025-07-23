@@ -35,6 +35,9 @@ A high-performance Forex exchange rate proxy service built with Scala, Cats Effe
 ```bash
 git clone https://github.com/bhuveshgautam/interview.git
 cd forex-mtl
+
+# Switch to the forex proxy feature branch
+git checkout feature/forex-proxy
 ```
 
 ### 2. Start the OneFrame API (Docker)
@@ -189,24 +192,6 @@ sbt package
 sbt assembly
 ```
 
-### Code Quality
-
-The project uses:
-- **Scalafmt**: Code formatting
-- **Scalafix**: Code linting
-- **MUnit**: Testing framework
-
-```bash
-# Format code
-sbt scalafmt
-
-# Check formatting
-sbt scalafmtCheck
-
-# Run linting
-sbt scalafix
-```
-
 ## Architecture
 
 ### Design Patterns
@@ -277,18 +262,6 @@ Enable debug logging by setting log level to DEBUG in `logback.xml`:
 <logger name="forex" level="DEBUG"/>
 ```
 
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests for new functionality
-5. Ensure all tests pass
-6. Submit a pull request
-
-## License
-
-[Add your license information here]
 
 ## Support
 

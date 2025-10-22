@@ -1,0 +1,31 @@
+version: "3.9"
+
+services:
+  # --- Redis ---
+  redis:
+    image: redis:6.2
+    container_name: redis
+    ports:
+      - "6379:6379"
+    restart: always
+
+  # --- One-Frame Mock Service ---
+  oneframe:
+    image: paidyinc/one-frame:latest
+    container_name: oneframe
+    ports:
+      - "8080:8080"
+    restart: always
+
+  # --- Scala Forex Application ---
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: forex-app
+    depends_on:
+      - redis
+      - oneframe
+    ports:
+      - "8081:8081"
+    restart: on-failure

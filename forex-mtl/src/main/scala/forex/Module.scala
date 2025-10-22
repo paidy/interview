@@ -9,9 +9,10 @@ import org.http4s._
 import org.http4s.implicits._
 import org.http4s.server.middleware.{ AutoSlash, Timeout }
 
-class Module[F[_]: Concurrent: Timer](config: ApplicationConfig) {
+class Module[F[_]: Concurrent: Timer](config: ApplicationConfig, ratesServiceOpt: Option[RatesService[F]] = None) {
 
-  private val ratesService: RatesService[F] = RatesServices.dummy[F]
+  // TODO: wire live OneFrame + Redis cache. Currently using dummy
+  private val ratesService: RatesService[F] = ratesServiceOpt.getOrElse(RatesServices.dummy[F])
 
   private val ratesProgram: RatesProgram[F] = RatesProgram[F](ratesService)
 

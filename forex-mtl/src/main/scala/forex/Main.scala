@@ -1,9 +1,12 @@
 
 package forex
 
+
+import cats.effect.implicits._
 import scala.concurrent.ExecutionContext
 import cats.effect._
 import forex.config._
+import forex.services.rates.interpreters.RatesCacheJob
 import fs2.Stream
 import org.http4s.blaze.server.BlazeServerBuilder
 import org.http4s.blaze.client.BlazeClientBuilder
@@ -32,7 +35,9 @@ class Application[F[_]: ConcurrentEffect: Timer] {
       oneFrameClient = new forex.services.rates.interpreters.OneFrameLive[F](config.oneframe.baseUrl, config.oneframe.token, client, 3)
       ttl = config.redis.ttlMinutes * 60L
       ratesService = new forex.services.rates.interpreters.RedisCached[F](oneFrameClient, redisCmds, ttl)
+      job = new RatesCacheJob[F](oneFrameClient, ratesService)
       module = new Module[F](config, Some(ratesService))
+      _ <- Stream.eval(job.start.start)
       _ <- BlazeServerBuilder[F](ec)
         .bindHttp(config.http.port, config.http.host)
         .withHttpApp(module.httpApp)

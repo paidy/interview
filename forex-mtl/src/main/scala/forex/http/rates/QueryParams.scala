@@ -6,8 +6,17 @@ import org.http4s.dsl.impl.QueryParamDecoderMatcher
 
 object QueryParams {
 
-  private[http] implicit val currencyQueryParam: QueryParamDecoder[Currency] =
-    QueryParamDecoder[String].map(Currency.fromString)
+  import org.http4s.ParseFailure
+
+  implicit val currencyQueryParam: QueryParamDecoder[Currency] =
+    QueryParamDecoder[String].emap { value =>
+      Currency.fromString(value)
+        .toRight(ParseFailure(
+          "Invalid currency",
+          s"Unsupported currency: $value"
+        ))
+    }
+
 
   object FromQueryParam extends QueryParamDecoderMatcher[Currency]("from")
   object ToQueryParam extends QueryParamDecoderMatcher[Currency]("to")

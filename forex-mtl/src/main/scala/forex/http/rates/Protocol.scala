@@ -27,6 +27,17 @@ object Protocol {
   implicit val currencyEncoder: Encoder[Currency] =
     Encoder.instance[Currency] { show.show _ andThen Json.fromString }
 
+  import io.circe.Decoder
+
+  implicit val currencyDecoder: Decoder[Currency] =
+    Decoder.decodeString.emap { s =>
+      Currency.fromString(s) match {
+        case Some(currency) => Right(currency)
+        case None           => Left(s"Invalid currency: $s")
+      }
+    }
+
+
   implicit val pairEncoder: Encoder[Pair] =
     deriveConfiguredEncoder[Pair]
 

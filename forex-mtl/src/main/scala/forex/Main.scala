@@ -1,7 +1,7 @@
 package forex
 
 import scala.concurrent.ExecutionContext
-import cats.effect._
+import cats.effect.{ ConcurrentEffect, ExitCode, IO, IOApp, Timer }
 import forex.config._
 import fs2.Stream
 import org.http4s.blaze.server.BlazeServerBuilder
@@ -19,9 +19,10 @@ class Application[F[_]: ConcurrentEffect: Timer] {
     for {
       config <- Config.stream("app")
       module = new Module[F](config)
+      httpApp <- Stream.resource(module.createApp())
       _ <- BlazeServerBuilder[F](ec)
             .bindHttp(config.http.port, config.http.host)
-            .withHttpApp(module.httpApp)
+            .withHttpApp(httpApp)
             .serve
     } yield ()
 

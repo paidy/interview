@@ -1,0 +1,53 @@
+# Refresher: fetches rates from One-Frame, writes to S3 (API pods poll S3 for updates).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: forex-refresher
+  namespace: forex
+  labels:
+    app: forex-refresher
+spec:
+  schedule: "*/4 * * * *"   # Every 4 minutes
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: forex-refresher
+        spec:
+          restartPolicy: OnFailure
+          # imagePullSecrets:
+          #   - name: registry-auth-secret
+          containers:
+            - name: refresher
+              image: registry.leanstax.com/forex:latest
+              imagePullPolicy: Always
+              command: ["/app/entrypoint.sh", "refresher"]
+              env:
+                - name: S3_BUCKET
+                  value: "forex-rates"
+                - name: S3_KEY
+                  value: "rates.json"
+                - name: AWS_REGION
+                  value: "us-east-1"
+                - name: S3_ENDPOINT
+                  value: "http://localstack:4566"
+                - name: AWS_ACCESS_KEY_ID
+                  value: "test"
+                - name: AWS_SECRET_ACCESS_KEY
+                  value: "test"
+                - name: ONEFRAME_URL
+                  value: "http://one-frame.forex.svc.cluster.local:8080/rates"
+                - name: ONEFRAME_TOKEN
+                  value: "10dc303535874aeccc86a8251e6992f5"
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  cpu: 200m
+                  memory: 256Mi

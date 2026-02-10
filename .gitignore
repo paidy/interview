@@ -4,6 +4,10 @@ target
 .ensime
 .ensime_lucene
 .ensime_cache
+.metals
+.bloop
+.vscode
+metals.sbt
 TAGS
 \#*#
 *~

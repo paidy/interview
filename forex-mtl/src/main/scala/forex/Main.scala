@@ -25,7 +25,7 @@ class Application[F[_]: ConcurrentEffect: Timer] {
       cacheClient  <- Stream.eval(InMemoryCacheClient[F])
       ratesCache    = RatesCache[F](cacheClient)
       ratesService  = RatesServices.live[F](client, config.oneFrame)
-      module        = new Module[F](config, ratesService, ratesCache)
+      module       <- Stream.eval(Module[F](config, ratesService, ratesCache))
       _ <- BlazeServerBuilder[F](ec)
             .bindHttp(config.http.port, config.http.host)
             .withHttpApp(module.httpApp)

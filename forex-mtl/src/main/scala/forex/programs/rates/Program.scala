@@ -1,6 +1,7 @@
 package forex.programs.rates
 
-import cats.Monad
+import cats.effect.Concurrent
+import cats.effect.concurrent.Semaphore
 import cats.syntax.either._
 import cats.syntax.flatMap._
 import cats.syntax.functor._
@@ -9,9 +10,10 @@ import forex.domain._
 import forex.services.RatesService
 import forex.services.cache.RatesCache
 
-class Program[F[_]: Monad](
+class Program[F[_]: Concurrent](
     ratesService: RatesService[F],
-    cache: RatesCache[F]
+    cache: RatesCache[F],
+    lock: Semaphore[F]
 ) extends Algebra[F] {
 
   override def get(request: Protocol.GetRatesRequest): F[Error Either Rate] = {
@@ -19,11 +21,22 @@ class Program[F[_]: Monad](
     for {
       cached <- cache.get(pair)
       result <- cached match {
-                  case Some(rate) => Monad[F].pure(rate.asRight[Error])
-                  case None       => refresh(pair)
+                  case Some(rate) => Concurrent[F].pure(rate.asRight[Error])
+                  case None       => withLock(pair)
                 }
     } yield result
   }
+
+  private def withLock(pair: Rate.Pair): F[Error Either Rate] =
+    lock.withPermit {
+      for {
+        cached <- cache.get(pair) // double-check after acquiring lock
+        result <- cached match {
+                    case Some(rate) => Concurrent[F].pure(rate.asRight[Error])
+                    case None       => refresh(pair)
+                  }
+      } yield result
+    }
 
   private def refresh(pair: Rate.Pair): F[Error Either Rate] =
     for {
@@ -40,14 +53,17 @@ class Program[F[_]: Monad](
                         .toRight(Error.RateLookupFailed(s"Pair not in response: ${pair.from.code}${pair.to.code}"))
                     }
                   case Left(err) =>
-                    Monad[F].pure(Error.RateLookupFailed(err.msg).asLeft[Rate])
+                    Concurrent[F].pure(Error.RateLookupFailed(err.msg).asLeft[Rate])
                 }
     } yield out
 }
 
 object Program {
-  def apply[F[_]: Monad](
+  def apply[F[_]: Concurrent](
       ratesService: RatesService[F],
       cache: RatesCache[F]
-  ): Algebra[F] = new Program[F](ratesService, cache)
+  ): F[Algebra[F]] =
+    Semaphore[F](1).map { lock =>
+      new Program[F](ratesService, cache, lock)
+    }
 }

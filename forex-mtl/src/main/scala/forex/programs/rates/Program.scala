@@ -37,10 +37,10 @@ class Program[F[_]: Monad](
                   case Right(fetched) =>
                     cache.put(fetched).map { _ =>
                       fetched.get(pair)
-                        .toRight(Error.RateLookupFailed(s"Pair not in response: ${pair.from.code}${pair.to.code}"): Error)
+                        .toRight(Error.RateLookupFailed(s"Pair not in response: ${pair.from.code}${pair.to.code}"))
                     }
                   case Left(err) =>
-                    Monad[F].pure(toProgramError(err).asLeft[Rate])
+                    Monad[F].pure(Error.RateLookupFailed(err.msg).asLeft[Rate])
                 }
     } yield out
 }

@@ -7,10 +7,10 @@ case class Currency(code: String) extends AnyVal
 object Currency {
   implicit val show: Show[Currency] = Show.show(_.code)
 
-  def fromString(s: String): Currency = {
+  def fromString(s: String): Either[String, Currency] = {
     val upper = s.trim.toUpperCase
-    require(upper.matches("[A-Z]{3}"), s"Invalid currency code: $s")
-    Currency(upper)
+    if (upper.matches("[A-Z]{3}")) Right(Currency(upper))
+    else Left(s"Invalid currency code: $s")
   }
 
   val seedCurrencies: List[Currency] =

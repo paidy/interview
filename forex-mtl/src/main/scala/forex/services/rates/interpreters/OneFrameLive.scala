@@ -29,14 +29,19 @@ class OneFrameLive[F[_]: Sync](
 
     client.expect[String](request).attempt.map {
       case Right(body) =>
-        io.circe.parser.decode[List[OneFrameRate]](body) match {
-          case Right(rates) =>
-            rates.map { r =>
-              val p = Rate.Pair(r.from, r.to)
-              p -> Rate(p, Price(r.price), Timestamp(r.timeStamp))
-            }.toMap.asRight[Error]
-          case Left(err) =>
-            Error.OneFrameLookupFailed(s"Failed to parse response: ${err.getMessage}").asLeft[Map[Rate.Pair, Rate]]
+        io.circe.parser.decode[OneFrameError](body) match {
+          case Right(err) =>
+            Error.OneFrameLookupFailed(err.error).asLeft[Map[Rate.Pair, Rate]]
+          case Left(_) =>
+            io.circe.parser.decode[List[OneFrameRate]](body) match {
+              case Right(rates) =>
+                rates.map { r =>
+                  val p = Rate.Pair(r.from, r.to)
+                  p -> Rate(p, Price(r.price), Timestamp(r.timeStamp))
+                }.toMap.asRight[Error]
+              case Left(err) =>
+                Error.OneFrameLookupFailed(s"Failed to parse response: ${err.getMessage}").asLeft[Map[Rate.Pair, Rate]]
+            }
         }
       case Left(err) =>
         Error.OneFrameLookupFailed(s"API call failed: ${err.getMessage}").asLeft[Map[Rate.Pair, Rate]]
@@ -48,6 +53,11 @@ object OneFrameLive {
   def apply[F[_]: Sync](client: Client[F], config: OneFrameConfig): Algebra[F] =
     new OneFrameLive[F](client, config)
 
+  private[interpreters] case class OneFrameError(error: String)
+
+  private[interpreters] implicit val oneFrameErrorDecoder: Decoder[OneFrameError] =
+    Decoder.forProduct1("error")(OneFrameError.apply)
+
   private[interpreters] case class OneFrameRate(
       from: Currency,
       to: Currency,
@@ -56,7 +66,7 @@ object OneFrameLive {
   )
 
   private[interpreters] implicit val currencyDecoder: Decoder[Currency] =
-    Decoder.decodeString.map(Currency.fromString)
+    Decoder.decodeString.emap(Currency.fromString)
 
   private[interpreters] implicit val oneFrameRateDecoder: Decoder[OneFrameRate] =
     (c: HCursor) =>

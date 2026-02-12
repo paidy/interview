@@ -1,19 +1,20 @@
 package forex
 
 import cats.effect.{ Concurrent, Timer }
+import cats.syntax.functor._
 import forex.config.ApplicationConfig
 import forex.http.rates.RatesHttpRoutes
-import forex.services._
 import forex.programs._
+import forex.services._
+import forex.services.cache.RatesCache
 import org.http4s._
 import org.http4s.implicits._
 import org.http4s.server.middleware.{ AutoSlash, Timeout }
 
-class Module[F[_]: Concurrent: Timer](config: ApplicationConfig) {
-
-  private val ratesService: RatesService[F] = RatesServices.dummy[F]
-
-  private val ratesProgram: RatesProgram[F] = RatesProgram[F](ratesService)
+class Module[F[_]: Concurrent: Timer] private (
+    config: ApplicationConfig,
+    ratesProgram: RatesProgram[F]
+) {
 
   private val ratesHttpRoutes: HttpRoutes[F] = new RatesHttpRoutes[F](ratesProgram).routes
 
@@ -34,4 +35,15 @@ class Module[F[_]: Concurrent: Timer](config: ApplicationConfig) {
 
   val httpApp: HttpApp[F] = appMiddleware(routesMiddleware(http).orNotFound)
 
+}
+
+object Module {
+  def apply[F[_]: Concurrent: Timer](
+      config: ApplicationConfig,
+      ratesService: RatesService[F],
+      ratesCache: RatesCache[F]
+  ): F[Module[F]] =
+    for {
+      ratesProgram <- RatesProgram[F](ratesService, ratesCache)
+    } yield new Module[F](config, ratesProgram)
 }

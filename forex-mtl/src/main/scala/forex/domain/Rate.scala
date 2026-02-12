@@ -11,4 +11,11 @@ object Rate {
       from: Currency,
       to: Currency
   )
+
+  val seedPairs: List[Pair] =
+    for {
+      from <- Currency.seedCurrencies
+      to   <- Currency.seedCurrencies
+      if from != to
+    } yield Pair(from, to)
 }

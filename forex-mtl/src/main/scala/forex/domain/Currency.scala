@@ -2,41 +2,17 @@ package forex.domain
 
 import cats.Show
 
-sealed trait Currency
+case class Currency(code: String) extends AnyVal
 
 object Currency {
-  case object AUD extends Currency
-  case object CAD extends Currency
-  case object CHF extends Currency
-  case object EUR extends Currency
-  case object GBP extends Currency
-  case object NZD extends Currency
-  case object JPY extends Currency
-  case object SGD extends Currency
-  case object USD extends Currency
+  implicit val show: Show[Currency] = Show.show(_.code)
 
-  implicit val show: Show[Currency] = Show.show {
-    case AUD => "AUD"
-    case CAD => "CAD"
-    case CHF => "CHF"
-    case EUR => "EUR"
-    case GBP => "GBP"
-    case NZD => "NZD"
-    case JPY => "JPY"
-    case SGD => "SGD"
-    case USD => "USD"
+  def fromString(s: String): Either[String, Currency] = {
+    val upper = s.trim.toUpperCase
+    if (upper.matches("[A-Z]{3}")) Right(Currency(upper))
+    else Left(s"Invalid currency code: $s")
   }
 
-  def fromString(s: String): Currency = s.toUpperCase match {
-    case "AUD" => AUD
-    case "CAD" => CAD
-    case "CHF" => CHF
-    case "EUR" => EUR
-    case "GBP" => GBP
-    case "NZD" => NZD
-    case "JPY" => JPY
-    case "SGD" => SGD
-    case "USD" => USD
-  }
-
+  val seedCurrencies: List[Currency] =
+    List("AUD", "CAD", "CHF", "EUR", "GBP", "NZD", "JPY", "SGD", "USD", "CNY").map(Currency(_))
 }

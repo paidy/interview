@@ -14,5 +14,5 @@ object Currency {
   }
 
   val seedCurrencies: List[Currency] =
-    List("AUD", "CAD", "CHF", "EUR", "GBP", "NZD", "JPY", "SGD", "USD").map(Currency(_))
+    List("AUD", "CAD", "CHF", "EUR", "GBP", "NZD", "JPY", "SGD", "USD", "CNY").map(Currency(_))
 }

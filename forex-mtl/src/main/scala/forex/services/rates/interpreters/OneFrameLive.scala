@@ -14,12 +14,15 @@ import org.http4s.client.Client
 import org.typelevel.ci.CIString
 
 import java.time.OffsetDateTime
+import org.slf4j.LoggerFactory
 
 class OneFrameLive[F[_]: Sync](
     client: Client[F],
     config: OneFrameConfig
 ) extends Algebra[F] {
   import OneFrameLive._
+
+  private val logger = LoggerFactory.getLogger(getClass)
 
   override def get(pairs: List[Rate.Pair]): F[Error Either Map[Rate.Pair, Rate]] = {
     val baseUri = Uri.unsafeFromString(s"http://${config.host}:${config.port}/rates")
@@ -31,19 +34,23 @@ class OneFrameLive[F[_]: Sync](
       case Right(body) =>
         io.circe.parser.decode[OneFrameError](body) match {
           case Right(err) =>
+            logger.error(s"One-Frame returned error: ${err.error}")
             Error.OneFrameLookupFailed(err.error).asLeft[Map[Rate.Pair, Rate]]
           case Left(_) =>
             io.circe.parser.decode[List[OneFrameRate]](body) match {
               case Right(rates) =>
+                logger.info(s"Fetched ${rates.size} rates from One-Frame")
                 rates.map { r =>
                   val p = Rate.Pair(r.from, r.to)
                   p -> Rate(p, Price(r.price), Timestamp(r.timeStamp))
                 }.toMap.asRight[Error]
               case Left(err) =>
+                logger.error(s"Failed to parse One-Frame response: ${err.getMessage}")
                 Error.OneFrameLookupFailed(s"Failed to parse response: ${err.getMessage}").asLeft[Map[Rate.Pair, Rate]]
             }
         }
       case Left(err) =>
+        logger.error(s"One-Frame API call failed: ${err.getMessage}", err)
         Error.OneFrameLookupFailed(s"API call failed: ${err.getMessage}").asLeft[Map[Rate.Pair, Rate]]
     }
   }

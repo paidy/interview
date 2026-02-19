@@ -1,0 +1,42 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: localstack-init
+  namespace: forex
+spec:
+  template:
+    spec:
+      serviceAccountName: default
+      containers:
+        - name: init
+          image: amazon/aws-cli:2.13.5
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              value: test
+            - name: AWS_SECRET_ACCESS_KEY
+              value: test
+            - name: AWS_DEFAULT_REGION
+              value: us-east-1
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              echo "Waiting for LocalStack to be ready..."
+              for i in {1..60}; do
+                if aws s3 ls --endpoint-url http://localstack:4566 2>/dev/null; then
+                  echo "LocalStack is ready!"
+                  break
+                fi
+                echo "Attempt $i/60: LocalStack not ready yet..."
+                sleep 2
+              done
+
+              echo "Creating S3 bucket..."
+              aws s3 mb s3://forex-rates --endpoint-url http://localstack:4566 || echo "Bucket may already exist"
+
+              echo "S3 bucket created/verified!"
+              aws s3 ls --endpoint-url http://localstack:4566
+      restartPolicy: Never
+  backoffLimit: 3

@@ -1,0 +1,110 @@
+services:
+  localstack:
+    image: localstack/localstack:3
+    container_name: forex-localstack
+    environment:
+      - SERVICES=s3
+      - DEFAULT_REGION=us-east-1
+    networks:
+      - forex-test-network
+    healthcheck:
+      test: ["CMD", "awslocal", "s3", "ls"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  localstack-init:
+    image: localstack/localstack:3
+    container_name: forex-localstack-init
+    entrypoint: >
+      sh -c "
+        until awslocal --endpoint-url=http://forex-localstack:4566 s3 ls 2>/dev/null; do sleep 1; done;
+        awslocal --endpoint-url=http://forex-localstack:4566 s3 mb s3://forex-rates || true;
+        echo 'S3 bucket created';
+      "
+    environment:
+      - AWS_DEFAULT_REGION=us-east-1
+    networks:
+      - forex-test-network
+    depends_on:
+      localstack:
+        condition: service_healthy
+
+  one-frame:
+    image: paidyinc/one-frame
+    container_name: one-frame-service
+    networks:
+      - forex-test-network
+
+  refresher:
+    build:
+      context: ../forex-mtl
+      dockerfile: Dockerfile
+    container_name: forex-refresher
+    command: sh -c "sleep 15 && /app/entrypoint.sh refresher"
+    environment:
+      - S3_BUCKET=forex-rates
+      - S3_KEY=rates.json
+      - AWS_REGION=us-east-1
+      - S3_ENDPOINT=http://forex-localstack:4566
+      - ONEFRAME_URL=http://one-frame-service:8080/rates
+      - ONEFRAME_TOKEN=10dc303535874aeccc86a8251e6992f5
+    networks:
+      - forex-test-network
+    depends_on:
+      localstack-init:
+        condition: service_completed_successfully
+      one-frame:
+        condition: service_started
+    restart: "no"
+
+  forex-api:
+    build:
+      context: ../forex-mtl
+      dockerfile: Dockerfile
+    container_name: forex-api
+    command: /app/entrypoint.sh api
+    environment:
+      - S3_BUCKET=forex-rates
+      - S3_KEY=rates.json
+      - AWS_REGION=us-east-1
+      - S3_ENDPOINT=http://forex-localstack:4566
+      - S3_INITIAL_DELAY=5s
+      - S3_POLL_INTERVAL=2s
+      - HTTP_HOST=0.0.0.0
+      - HTTP_PORT=8080
+    networks:
+      - forex-test-network
+    depends_on:
+      refresher:
+        condition: service_completed_successfully
+      localstack-init:
+        condition: service_completed_successfully
+    restart: "no"
+
+  e2e-tests:
+    profiles:
+      - e2e
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: forex-e2e-tests
+    depends_on:
+      - forex-api
+      - localstack
+      - one-frame
+    command: sh -c "sleep 25 && python3 run_all_tests.py"
+    environment:
+      - FOREX_API_URL=http://forex-api:8080
+      - ONEFRAME_URL=http://one-frame-service:8080
+      - ONEFRAME_TOKEN=10dc303535874aeccc86a8251e6992f5
+      - S3_BUCKET=forex-rates
+      - S3_KEY=rates.json
+      - S3_ENDPOINT=http://forex-localstack:4566
+      - AWS_REGION=us-east-1
+    networks:
+      - forex-test-network
+
+networks:
+  forex-test-network:
+    driver: bridge

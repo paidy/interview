@@ -1,23 +1,54 @@
 package forex.services.rates.interpreters
 
-import cats.Applicative
-import cats.syntax.applicative._
-import cats.syntax.either._
-import forex.domain.{ Price, Rate, Timestamp }
+import cats.effect.Sync
+import cats.implicits.toFunctorOps
+import forex.config.RateServiceConfig
+import forex.domain.{ Currency, Price, Rate, Timestamp }
 import forex.services.rates.Algebra
 import forex.services.rates.errors._
+import forex.services.rates.interpreters.models.OneFrameRate
+import org.http4s._
+import org.http4s.circe.jsonOf
+import org.http4s.client.Client
+import org.typelevel.ci.CIString
 
-/**
- *
- * Upstream one-frame service to fetch live currency conversion rates
- *
- * Currently returns dummy response
- * TODO: Replace with actual upstream service call
- *
- */
-class OneFrameLive[F[_]: Applicative] extends Algebra[F] {
+import java.time.OffsetDateTime
 
-  override def get(pair: Rate.Pair): F[Error Either Rate] =
-    Rate(pair, Price(BigDecimal(111)), Timestamp.now).asRight[Error].pure[F]
+class OneFrameLive[F[_]: Sync](client: Client[F], config: RateServiceConfig) extends Algebra[F] {
+
+  private val baseUri: Uri     = Uri.unsafeFromString(s"http://${config.host}:${config.port}/rates")
+  private val headers: Headers = Headers.apply(Header.Raw(CIString("token"), config.token))
+
+  override def get(pair: Rate.Pair): F[Error Either Rate] = {
+
+    val pairString = s"${pair.from.toString}${pair.to.toString}"
+    val queryUri   = baseUri.withQueryParam("pair", pairString)
+
+    val request = Request[F](
+      method = Method.GET,
+      uri = queryUri,
+      headers = headers
+    )
+
+    implicit val listDecoder: EntityDecoder[F, List[OneFrameRate]] = jsonOf[F, List[OneFrameRate]]
+
+    client.run(request).use { response: Response[F] =>
+      response.as[List[OneFrameRate]].map { rates: List[OneFrameRate] =>
+        rates.headOption match {
+          case None => Left(Error.OneFrameLookupFailed(s"No rate returned for $pairString"))
+          case Some(r: OneFrameRate) =>
+            Right(
+              Rate(
+                Rate.Pair(Currency.fromString(r.from), Currency.fromString(r.to)),
+                Price(r.price),
+                Timestamp(OffsetDateTime.parse(r.timeStamp))
+              )
+            )
+        }
+
+      }
+    }
+
+  }
 
 }

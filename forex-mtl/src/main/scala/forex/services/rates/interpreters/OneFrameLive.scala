@@ -1,14 +1,14 @@
 package forex.services.rates.interpreters
 
 import cats.effect.Sync
-import cats.implicits.toFunctorOps
+import cats.implicits.{ catsSyntaxApplicativeError, toFunctorOps }
 import forex.config.RateServiceConfig
 import forex.domain.{ Price, Rate, Timestamp }
 import forex.services.rates.Algebra
 import forex.services.rates.errors._
-import forex.services.rates.interpreters.models.OneFrameRate
+import forex.services.rates.interpreters.models.{ OneFrameError, OneFrameRate }
+import io.circe.parser.decode
 import org.http4s._
-import org.http4s.circe.jsonOf
 import org.http4s.client.Client
 import org.typelevel.ci.CIString
 
@@ -21,7 +21,7 @@ class OneFrameLive[F[_]: Sync](client: Client[F], config: RateServiceConfig) ext
 
   override def get(pair: Rate.Pair): F[Error Either Rate] = {
 
-    val pairString = s"${pair.from.toString}${pair.to.toString}"
+    val pairString = s"${pair.from}${pair.to}"
     val queryUri   = baseUri.withQueryParam("pair", pairString)
 
     val request = Request[F](
@@ -30,24 +30,45 @@ class OneFrameLive[F[_]: Sync](client: Client[F], config: RateServiceConfig) ext
       headers = headers
     )
 
-    implicit val listDecoder: EntityDecoder[F, List[OneFrameRate]] = jsonOf[F, List[OneFrameRate]]
+    client
+      .run(request)
+      .use { response: Response[F] =>
+        response.bodyText.compile.string.map[Either[Error, Rate]] { body =>
+          decode[List[OneFrameRate]](body) match {
 
-    client.run(request).use { response: Response[F] =>
-      response.as[List[OneFrameRate]].map { rates: List[OneFrameRate] =>
-        rates.headOption match {
-          case None => Left(Error.OneFrameLookupFailed(s"No rate returned for $pairString"))
-          case Some(r: OneFrameRate) =>
-            Right(
-              Rate(
-                Rate.Pair(pair.from, pair.to),
-                Price(r.price),
-                Timestamp(OffsetDateTime.parse(r.timeStamp))
-              )
-            )
+            case Right(rates: List[OneFrameRate]) =>
+              rates.headOption match {
+                case None => Left(Error.OneFrameLookupFailed(s"No rate returned for $pairString"))
+                case Some(rate: OneFrameRate) =>
+                  Right(
+                    Rate(
+                      pair = Rate.Pair(pair.from, pair.to),
+                      price = Price(rate.price),
+                      timestamp = Timestamp(OffsetDateTime.parse(rate.timeStamp))
+                    )
+                  )
+              }
+
+            case Left(_) =>
+              decode[OneFrameError](body) match {
+
+                case Right(OneFrameError("Forbidden")) =>
+                  Left(Error.OneFrameLookupFailed("Service token invalid"))
+
+                case Right(OneFrameError("Quota reached")) =>
+                  Left(Error.OneFrameServiceUnavailable("Rate service temporarily unavailable, try again later"))
+
+                case Right(OneFrameError(_)) =>
+                  Left(Error.OneFrameLookupFailed("Unexpected error from rate service"))
+
+                case Left(_) => Left(Error.OneFrameLookupFailed("Unexpected response from rate service"))
+              }
+          }
         }
-
       }
-    }
+      .handleErrorWith { _ =>
+        Sync[F].pure(Left(Error.OneFrameServiceUnavailable("Rate service unavailable")))
+      }
 
   }
 

@@ -6,12 +6,13 @@ import cats.effect.Sync
 import cats.syntax.flatMap._
 import forex.domain.{ Price, Timestamp }
 import forex.programs.RatesProgram
+import forex.programs.rates.errors.{ Error => ProgramError }
 import forex.programs.rates.{ Protocol => RatesProgramProtocol }
 import org.http4s.HttpRoutes
 import org.http4s.dsl.Http4sDsl
 import org.http4s.server.Router
 
-class RatesHttpRoutes[F[_]: Sync](rates: RatesProgram[F]) extends Http4sDsl[F] {
+class RatesHttpRoutes[F[_]: Sync](ratesProgram: RatesProgram[F]) extends Http4sDsl[F] {
 
   import Converters._
   import Protocol._
@@ -33,12 +34,14 @@ class RatesHttpRoutes[F[_]: Sync](rates: RatesProgram[F]) extends Http4sDsl[F] {
           if (validFrom == validTo)
             Ok(GetApiResponse(validFrom, validTo, Price(BigDecimal(1.00)), Timestamp.now))
           else
-            rates.get(RatesProgramProtocol.GetRatesRequest(validFrom, validTo)).flatMap(Sync[F].fromEither).flatMap {
-              rate =>
-                Ok(rate.asGetApiResponse)
-            }
+            ratesProgram
+              .get(RatesProgramProtocol.GetRatesRequest(validFrom, validTo))
+              .flatMap {
+                case Right(rate)                                    => Ok(rate.asGetApiResponse)
+                case Left(ProgramError.RateServiceUnavailable(msg)) => BadGateway(ApiError(msg))
+                case Left(ProgramError.RateLookupFailed(msg))       => InternalServerError(ApiError(msg))
+              }
       }
-
   }
 
   val routes: HttpRoutes[F] = Router(

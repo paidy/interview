@@ -1,9 +1,10 @@
 package forex.http
 package rates
 
+import cats.data.Validated.{ Invalid, Valid }
 import cats.effect.Sync
 import cats.syntax.flatMap._
-import forex.domain.Currency
+import forex.domain.{ Price, Timestamp }
 import forex.programs.RatesProgram
 import forex.programs.rates.{ Protocol => RatesProgramProtocol }
 import org.http4s.HttpRoutes
@@ -20,15 +21,22 @@ class RatesHttpRoutes[F[_]: Sync](rates: RatesProgram[F]) extends Http4sDsl[F] {
 
   private val httpRoutes: HttpRoutes[F] = HttpRoutes.of[F] {
     case GET -> Root :? FromQueryParam(from) +& ToQueryParam(to) =>
-      (from: Option[Currency], to: Option[Currency]) match {
+      (from, to) match {
 
-        case (None, _) => BadRequest(ApiError("Missing required query parameter: from"))
-        case (_, None) => BadRequest(ApiError("Missing required query parameter: to"))
+        case (None, _)                           => BadRequest(ApiError("Missing required query parameter: from"))
+        case (Some(Invalid(fromParseErrors)), _) => BadRequest(ApiError(s"[from] ${fromParseErrors.head.sanitized}"))
 
-        case (Some(f), Some(t)) =>
-          rates.get(RatesProgramProtocol.GetRatesRequest(f, t)).flatMap(Sync[F].fromEither).flatMap { rate =>
-            Ok(rate.asGetApiResponse)
-          }
+        case (_, None)                         => BadRequest(ApiError("Missing required query parameter: to"))
+        case (_, Some(Invalid(toParseErrors))) => BadRequest(ApiError(s"[to] ${toParseErrors.head.sanitized}"))
+
+        case (Some(Valid(validFrom)), Some(Valid(validTo))) =>
+          if (validFrom == validTo)
+            Ok(GetApiResponse(validFrom, validTo, Price(BigDecimal(1.00)), Timestamp.now))
+          else
+            rates.get(RatesProgramProtocol.GetRatesRequest(validFrom, validTo)).flatMap(Sync[F].fromEither).flatMap {
+              rate =>
+                Ok(rate.asGetApiResponse)
+            }
       }
 
   }

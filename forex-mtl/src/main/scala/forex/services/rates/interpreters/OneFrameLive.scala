@@ -3,7 +3,7 @@ package forex.services.rates.interpreters
 import cats.effect.Sync
 import cats.implicits.toFunctorOps
 import forex.config.RateServiceConfig
-import forex.domain.{ Currency, Price, Rate, Timestamp }
+import forex.domain.{ Price, Rate, Timestamp }
 import forex.services.rates.Algebra
 import forex.services.rates.errors._
 import forex.services.rates.interpreters.models.OneFrameRate
@@ -39,7 +39,7 @@ class OneFrameLive[F[_]: Sync](client: Client[F], config: RateServiceConfig) ext
           case Some(r: OneFrameRate) =>
             Right(
               Rate(
-                Rate.Pair(Currency.fromString(r.from), Currency.fromString(r.to)),
+                Rate.Pair(pair.from, pair.to),
                 Price(r.price),
                 Timestamp(OffsetDateTime.parse(r.timeStamp))
               )

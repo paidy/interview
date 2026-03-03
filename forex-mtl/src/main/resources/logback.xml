@@ -6,9 +6,10 @@
     </appender>
 
     <root level="INFO">
-        <appender-ref ref="STDOUT" />
+        <appender-ref ref="STDOUT"/>
     </root>
 
     <logger name="http4s"/>
-  </configuration>
+    <logger name="forex" level="DEBUG"/>
+</configuration>
 

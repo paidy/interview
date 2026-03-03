@@ -13,13 +13,16 @@ import io.circe.parser.decode
 import org.http4s._
 import org.http4s.client.Client
 import org.typelevel.ci.CIString
+import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
 
 class OneFrameLive[F[_]: Sync: Timer](client: Client[F],
                                       config: RateServiceConfig,
-                                      rateCache: Ref[F, Option[(Map[Rate.Pair, Rate], Long)]])
+                                      rateCache: Ref[F, Option[(Map[Rate.Pair, Rate], Long)]],
+                                      logger: Logger[F])
     extends Algebra[F] {
 
   private val baseUri: Uri     = Uri.unsafeFromString(s"http://${config.host}:${config.port}/rates")
@@ -54,8 +57,12 @@ class OneFrameLive[F[_]: Sync: Timer](client: Client[F],
       cached <- rateCache.get
       result <- cached match {
                  case Some((ratesMap, lastFetchedAt)) if (now - lastFetchedAt) < this.TTL_MILLIS =>
-                   Sync[F].pure(Right(ratesMap))
-                 case _ => fetchFromOneFrameAndCache(now)
+                   logger.debug(s"Cache hit, age ${now - lastFetchedAt}ms") >>
+                     Sync[F].pure(Right(ratesMap))
+
+                 case _ =>
+                   logger.info("Cache miss — fetching from OneFrame service") >>
+                     fetchFromOneFrameAndCache(now)
                }
     } yield result
 
@@ -64,51 +71,68 @@ class OneFrameLive[F[_]: Sync: Timer](client: Client[F],
     val queryUri = this.baseUri.withQueryParam("pair", this.currencyPairList)
     val request  = Request[F](method = Method.GET, uri = queryUri, headers = this.headers)
 
-    client
-      .run(request)
-      .use { response =>
-        response.bodyText.compile.string.map[Either[Error, Map[Rate.Pair, Rate]]] { body =>
-          decode[List[OneFrameRate]](body) match {
+    logger.debug("Calling the OneFrame API...") >>
+      client
+        .run(request)
+        .use { response =>
+          response.bodyText.compile.string.flatMap[Either[Error, Map[Rate.Pair, Rate]]] { body =>
+            decode[List[OneFrameRate]](body) match {
 
-            case Right(rateList: List[OneFrameRate]) =>
-              val rateMap: Map[Rate.Pair, Rate] = rateList.flatMap { oneFrameRate =>
-                for {
-                  from <- Currency.fromString(oneFrameRate.from).toOption
-                  to <- Currency.fromString(oneFrameRate.to).toOption
-                } yield
-                  Rate.Pair(from, to) -> Rate(
-                    Rate.Pair(from, to),
-                    Price(oneFrameRate.price),
-                    Timestamp(OffsetDateTime.parse(oneFrameRate.timeStamp))
-                  )
-              }.toMap
+              case Right(rateList: List[OneFrameRate]) =>
+                val rateMap: Map[Rate.Pair, Rate] = rateList.flatMap { oneFrameRate =>
+                  for {
+                    from <- Currency.fromString(oneFrameRate.from).toOption
+                    to <- Currency.fromString(oneFrameRate.to).toOption
+                  } yield
+                    Rate.Pair(from, to) -> Rate(
+                      Rate.Pair(from, to),
+                      Price(oneFrameRate.price),
+                      Timestamp(OffsetDateTime.parse(oneFrameRate.timeStamp))
+                    )
+                }.toMap
 
-              Right(rateMap)
+                logger.info(s"Fetched ${rateMap.size} rates successfully.").as(Right(rateMap))
 
-            case Left(_) =>
-              decode[OneFrameError](body) match {
-                case Right(OneFrameError("Forbidden")) =>
-                  Left(Error.OneFrameLookupFailed("Service token invalid"))
-                case Right(OneFrameError("Quota reached")) =>
-                  Left(Error.OneFrameServiceUnavailable("Rate service temporarily unavailable, try again later"))
-                case Right(OneFrameError(_)) =>
-                  Left(Error.OneFrameLookupFailed("Unexpected error from rate service"))
+              case Left(_) =>
+                decode[OneFrameError](body) match {
+                  case Right(OneFrameError("Forbidden")) =>
+                    logger
+                      .error("Forbidden request to OneFrame service. Recheck API token")
+                      .as(Left(Error.OneFrameLookupFailed("Service token invalid")))
 
-                case Left(_) => Left(Error.OneFrameLookupFailed("Unexpected response from rate service"))
-              }
+                  case Right(OneFrameError("Quota reached")) =>
+                    logger
+                      .error("OneFrame Rate Limit has exceeded for today. Came back tomorrow!")
+                      .as(
+                        Left(
+                          Error.OneFrameServiceUnavailable("Rate service temporarily unavailable, try again later")
+                        )
+                      )
 
+                  case Right(OneFrameError(msg)) =>
+                    logger
+                      .error(s"OneFrame error: $msg")
+                      .as(Left(Error.OneFrameLookupFailed(msg)))
+
+                  case Left(_) =>
+                    logger
+                      .error("Unexpected response body from OneFrame")
+                      .as(Left(Error.OneFrameLookupFailed("Unexpected response from rate service")))
+                }
+            }
           }
         }
-      }
-      .handleErrorWith { _ =>
-        Sync[F].pure(Left(Error.OneFrameServiceUnavailable("Rate service unavailable")))
-      }
-      .flatMap {
-        case Right(ratesMap) =>
-          rateCache.set(Some((ratesMap, now))).as(Right(ratesMap))
-        case left =>
-          Sync[F].pure(left)
-      }
+        .handleErrorWith { throwable =>
+          logger
+            .error(throwable)("Error reaching the OneFrame service")
+            .as(Left(Error.OneFrameServiceUnavailable("Rate service unavailable")))
+        }
+        .flatMap {
+          case Right(ratesMap) =>
+            rateCache.set(Some((ratesMap, now))).as(Right(ratesMap))
+          case left =>
+            Sync[F].pure(left)
+        }
   }
 }
 
@@ -117,7 +141,9 @@ object OneFrameLive {
       client: Client[F],
       config: RateServiceConfig
   ): F[Algebra[F]] =
-    Ref
-      .of[F, Option[(Map[Rate.Pair, Rate], Long)]](None)
-      .map(new OneFrameLive(client, config, _))
+    for {
+      logger <- Slf4jLogger.create[F]
+      cache <- Ref.of[F, Option[(Map[Rate.Pair, Rate], Long)]](None)
+    } yield new OneFrameLive(client, config, cache, logger)
+
 }

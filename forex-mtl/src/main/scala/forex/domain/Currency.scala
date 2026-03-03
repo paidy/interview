@@ -15,6 +15,8 @@ object Currency {
   private case object SGD extends Currency
   private case object USD extends Currency
 
+  val allCurrencyList: List[Currency] = List(AUD, CAD, CHF, EUR, GBP, NZD, JPY, SGD, USD)
+
   implicit val show: Show[Currency] = Show.show {
     case AUD => "AUD"
     case CAD => "CAD"

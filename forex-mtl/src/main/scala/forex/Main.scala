@@ -22,8 +22,8 @@ class Application[F[_]: ConcurrentEffect: Timer] {
     for {
       config <- Config.stream("app")
       client <- BlazeClientBuilder[F](ec).stream
-      service = RatesServices.live[F](client, config.rateService)
-      module  = new Module[F](config, service)
+      service <- Stream.eval(RatesServices.live[F](client, config.rateService))
+      module = new Module[F](config, service)
       _ <- BlazeServerBuilder[F](ec)
             .bindHttp(config.http.port, config.http.host)
             .withHttpApp(module.httpApp)

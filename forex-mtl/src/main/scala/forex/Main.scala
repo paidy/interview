@@ -1,10 +1,13 @@
 package forex
 
-import scala.concurrent.ExecutionContext
 import cats.effect._
 import forex.config._
+import forex.services.RatesServices
 import fs2.Stream
+import org.http4s.blaze.client.BlazeClientBuilder
 import org.http4s.blaze.server.BlazeServerBuilder
+
+import scala.concurrent.ExecutionContext
 
 object Main extends IOApp {
 
@@ -18,7 +21,12 @@ class Application[F[_]: ConcurrentEffect: Timer] {
   def stream(ec: ExecutionContext): Stream[F, Unit] =
     for {
       config <- Config.stream("app")
-      module = new Module[F](config)
+      client <- BlazeClientBuilder[F](ec)
+                 .withRequestTimeout(config.rateService.timeout)
+                 .withRetries(config.rateService.retry)
+                 .stream
+      service <- Stream.eval(RatesServices.live[F](client, config.rateService))
+      module = new Module[F](config, service)
       _ <- BlazeServerBuilder[F](ec)
             .bindHttp(config.http.port, config.http.host)
             .withHttpApp(module.httpApp)

@@ -65,13 +65,18 @@ class OneFrameLive[F[_]: Sync: Timer](client: Client[F],
   } yield s"$from$to"
 
   override def get(pair: Rate.Pair): F[Error Either Rate] =
-    this.getCachedRateMap.map {
+    for {
+      start <- Timer[F].clock.realTime(TimeUnit.MILLISECONDS)
+      result <- this.getCachedRateMap.map {
 
-      case Right(ratesMap) =>
-        ratesMap.get(pair).toRight(left = Error.OneFrameLookupFailed(s"No rate available for $pair"))
+                 case Right(ratesMap) =>
+                   ratesMap.get(pair).toRight(left = Error.OneFrameLookupFailed(s"No rate available for $pair"))
 
-      case Left(err: Error) => Left(err)
-    }
+                 case Left(err: Error) => Left(err)
+               }
+      end <- Timer[F].clock.realTime(TimeUnit.MILLISECONDS)
+      _ <- logger.info(s"Rate for $pair fetched successfully in ${end - start}ms")
+    } yield result
 
   private def getCachedRateMap: F[Error Either Map[Rate.Pair, Rate]] =
     for {

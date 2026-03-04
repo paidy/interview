@@ -31,6 +31,9 @@ class RatesHttpRoutes[F[_]: Sync](ratesProgram: RatesProgram[F]) extends Http4sD
         case (_, Some(Invalid(toParseErrors))) => BadRequest(ApiError(s"[to] ${toParseErrors.head.sanitized}"))
 
         case (Some(Valid(validFrom)), Some(Valid(validTo))) =>
+          /**
+           *  Considering (from == to) as a valid user input and returning back a hardcoded 1.00 conversion rate.
+           */
           if (validFrom == validTo)
             Ok(GetApiResponse(validFrom, validTo, Price(BigDecimal(1.00)), Timestamp.now))
           else

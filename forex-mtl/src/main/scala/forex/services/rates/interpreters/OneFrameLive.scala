@@ -19,6 +19,28 @@ import org.typelevel.log4cats.slf4j.Slf4jLogger
 import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
 
+/**
+  *
+  * Live Interpreter that interacts with the upstream OneFrame Service.
+  *
+  * Key considerations and constraints:
+  * <ol>
+  *  <li>OneFrame has a rate limit of 1000 requests / day </li>
+  *  <li>Data should not be older > 5 mins </li>
+  *  <li>OneFrame service can process multiple pairs of currency in a single request </li>
+  * </ol>
+  *
+  * This interpreter utilizes a local cache that stores (pair -> rate) relationships along with the lastUpdated time.
+  *
+  * We always fetch rates from the cache for a given currency pair.
+  * In cases where cache doesn't exist or is stale (>TTL), we query the upstream for ALL currency pairs at once and update the local cache.
+  *  This allows us to optimize calls to the upstream and keep the cache fresh as per the constraint requirements.
+  *
+  * @param client The http client to make calls to the upstream
+  * @param config RateService configurations
+  * @param rateCache The local cache
+  * @param logger Logger
+  */
 class OneFrameLive[F[_]: Sync: Timer](client: Client[F],
                                       config: RateServiceConfig,
                                       rateCache: Ref[F, Option[(Map[Rate.Pair, Rate], Long)]],
@@ -57,16 +79,26 @@ class OneFrameLive[F[_]: Sync: Timer](client: Client[F],
       cached <- rateCache.get
       result <- cached match {
                  case Some((ratesMap, lastFetchedAt)) if (now - lastFetchedAt) < this.TTL_MILLIS =>
-                   logger.debug(s"Cache hit, age ${now - lastFetchedAt}ms") >>
+                   logger.debug(s"Cache HIT, age ${(now - lastFetchedAt) / 1000}s") >>
                      Sync[F].pure(Right(ratesMap))
 
                  case _ =>
-                   logger.info("Cache miss — fetching from OneFrame service") >>
-                     fetchFromOneFrameAndCache(now)
+                   logger.info("Cache MISS, fetching from OneFrame service") >>
+                     fetchFromOneFrame.flatMap {
+                       case Right(ratesMap) =>
+                         // update cache
+                         rateCache.set(Some((ratesMap, now))).as(Right(ratesMap): Either[Error, Map[Rate.Pair, Rate]])
+                       case left =>
+                         Sync[F].pure(left)
+                     }
                }
     } yield result
 
-  private def fetchFromOneFrameAndCache(now: Long): F[Error Either Map[Rate.Pair, Rate]] = {
+  /**
+    * Queries the upstream OneFrame service with ALL possible currency pairs in a single request.
+    * @return mapping of (currency_pair -> rate), else Error
+    */
+  private def fetchFromOneFrame: F[Error Either Map[Rate.Pair, Rate]] = {
 
     val queryUri = this.baseUri.withQueryParam("pair", this.currencyPairList)
     val request  = Request[F](method = Method.GET, uri = queryUri, headers = this.headers)
@@ -126,12 +158,6 @@ class OneFrameLive[F[_]: Sync: Timer](client: Client[F],
           logger
             .error(throwable)("Error reaching the OneFrame service")
             .as(Left(Error.OneFrameServiceUnavailable("Rate service unavailable")))
-        }
-        .flatMap {
-          case Right(ratesMap) =>
-            rateCache.set(Some((ratesMap, now))).as(Right(ratesMap))
-          case left =>
-            Sync[F].pure(left)
         }
   }
 }

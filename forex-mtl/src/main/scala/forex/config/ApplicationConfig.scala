@@ -17,5 +17,6 @@ case class RateServiceConfig(
     host: String,
     port: Int,
     timeout: FiniteDuration,
+    retry: Int,
     token: String
 )

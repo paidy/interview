@@ -21,7 +21,10 @@ class Application[F[_]: ConcurrentEffect: Timer] {
   def stream(ec: ExecutionContext): Stream[F, Unit] =
     for {
       config <- Config.stream("app")
-      client <- BlazeClientBuilder[F](ec).stream
+      client <- BlazeClientBuilder[F](ec)
+                 .withRequestTimeout(config.rateService.timeout)
+                 .withRetries(config.rateService.retry)
+                 .stream
       service <- Stream.eval(RatesServices.live[F](client, config.rateService))
       module = new Module[F](config, service)
       _ <- BlazeServerBuilder[F](ec)

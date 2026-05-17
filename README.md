@@ -1,50 +1,143 @@
-<img src="/paidy.png?raw=true" width=300 style="background-color:white;">
+# forex-mtl
 
-# Paidy Take-Home Coding Exercises
+Local Forex proxy for the Paidy take-home assignment.
 
-## What to expect?
-We understand that your time is valuable, and in anyone's busy schedule solving these exercises may constitute a fairly substantial chunk of time, so we really appreciate any effort you put in to helping us build a solid team.
+Assignment:
+[Paidy Forex.md](https://github.com/paidy/interview/blob/master/Forex.md)
 
-## What we are looking for?
-**Keep it simple**. Read the requirements and restrictions carefully and focus on solving the problem.
+## Overview
 
-**Treat it like production code**. That is, develop your software in the same way that you would for any code that is intended to be deployed to production. These may be toy exercises, but we really would like to get an idea of how you build code on a day-to-day basis.
+| Item | Value |
+| --- | --- |
+| Local API | `GET /rates?from={CURRENCY}&to={CURRENCY}` |
+| Upstream API | One-Frame `GET /rates?pair=...` |
+| Cache | Redis |
+| Freshness | `5 minutes` |
+| Supported currencies | configured full set `162` |
+| Same currency | return `1` locally without upstream call |
 
-## How to submit?
-Please upload your solution to a version control system hosting service, preferably [Github](https://www.github.com) or [Gitlab](https://www.gitlab.com), that allows code viewing and checkout without requiring an account. Afterward, email us a link to the branch that contains your solution. Make sure your submission includes a small **README**, documenting any assumptions, simplifications and/or choices you made, as well as a short description of how to run the code and/or tests. Finally, to help us review your code, please split your commit history in sensible chunks (at least separate the initial provided code from your personal additions).
+## Prerequisites
 
-## The Interview:
-After you submit your code, we will contact you to discuss and potentially arrange an in-person interview with some of the team.
-The interview will cover a wide range of technical and social aspects relevant to working at Paidy, but importantly for this exercise: we will also take the opportunity to step through your submitted code with you.
+macOS setup:
+[documentation/prerequisites-mac.md](./documentation/prerequisites-mac.md)
 
-## The Exercises:
-### 1. [Platform] Build an API for managing users
-The complete specification for this exercise can be found in the [UsersAPI.md](UsersAPI.md).
+## Quickstart
 
-### 2. [Frontend] Build a SPA that displays currency exchange rates
-The complete specification for this exercise can be found in the [Forex-UI.md](Forex-UI.md).
+`.env` is local-only and is not checked into Git.
 
-### 3. [Platform] Build a local proxy for currency exchange rates
-The complete specification for this exercise can be found in the [Forex.md](Forex.md).
+```bash
+cp .env.example .env
+```
 
-### 4. [Platform] Build an API for managing a restaurant
-The complete specification for this exercise can be found at [SimpleRestaurantApi.md](SimpleRestaurantApi.md)
+Start these 3 services with Docker:
 
-### 5. [Technical Product Manager] Choose an address validation provider and write the project requirements
-The complete specification for this exercise can be found at [AddressValidation.md](./AddressValidation.md)
+- `one-frame`: upstream exchange-rate service on `localhost:8080`
+- `redis`: cache store
+- `forex-proxy`: this assignment app on `localhost:8081`
 
-## F.A.Q.
-1) _Should I work on all exercises ?_
-*NO*, the hiring manager will ask you to work on a single exercise and will link you directly to that exercise's readme file. If you are unsure about which exercise to work on, then please contact Paidy's talent acquisition team.
+```bash
+docker compose up --build
+```
 
-2) _Is it OK to share your solutions publicly?_
-Yes, the questions are not prescriptive, the process and discussion around the code is the valuable part. You do the work, you own the code. Given we are asking you to give up your time, it is entirely reasonable for you to keep and use your solution as you see fit.
+Verify `one-frame`:
 
-3) _Should I do X?_
-For any value of X, it is up to you, we intentionally leave the problem a little open-ended and will leave it up to you to provide us with what you see as important. Just remember to keep it simple. If it's a feature that is going to take you a couple of days, it's not essential.
+```bash
+curl -H "token: 10dc303535874aeccc86a8251e6992f5" "http://localhost:8080/rates?pair=USDJPY"
+```
 
-4) _Something is ambiguous, and I don't know what to do?_
-The first thing is: don't get stuck. We really don't want to trip you up intentionally, we are just attempting to see how you approach problems. That said, there are intentional ambiguities in the specifications, mainly to see how you fill in those gaps, and how you make design choices.
-If you really feel stuck, our first preference is for you to make a decision and document it with your submission - in this case there is really no wrong answer. If you feel it is not possible to do this, just send us an email and we will try to clarify or correct the question for you.
+Verify `forex-proxy`:
 
-Good luck!
+```bash
+curl "http://localhost:8081/rates?from=USD&to=JPY"
+```
+
+You can also open `http://localhost:8081/rates?from=USD&to=JPY` in your browser for a quick check.
+
+Run tests:
+
+```bash
+sbt test
+```
+
+If `sbt test` fails with a Java version error, use Java 17 in the current shell:
+
+```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
+export PATH="$JAVA_HOME/bin:$PATH"
+sbt test
+```
+
+FYI: run only the local proxy on `8081` while keeping `one-frame` and `redis` in Docker:
+
+```bash
+cp .env.example .env
+docker compose up -d one-frame redis
+APP_HTTP_PORT=8081 sbt run
+```
+
+If `sbt run` fails with a Java version error, use Java 17 in the current shell:
+
+```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
+export PATH="$JAVA_HOME/bin:$PATH"
+APP_HTTP_PORT=8081 sbt run
+```
+
+
+## Assumptions
+
+| Item | Why | Proof |
+| --- | --- | --- |
+| Redis cache | shared cache is closer to production than per-process memory and survives app restarts | [API and I/O](./documentation/api-interface/api-io.md#cache) |
+| Supported currencies = `162` | implementation supports the wider configured currency set instead of a capped `30`-currency scope | [Investigation - Assumptions](./documentation/investigation/investigation.md#assumptions) |
+| Cache refresh policy | on miss or stale data, fetch the requested source currency with every other supported target currency once and reuse those cached rates for later requests with the same source currency | [API and I/O](./documentation/api-interface/api-io.md#request-steps) |
+| Scope tradeoff | broader currency support increases upstream URL size; measured safe upstream batch was `322` pairs and measured failing batch was `483` pairs, so wider scope weakens the earlier `10K/day` proof | [Investigation - Request Size Finding](./documentation/investigation/investigation.md#request-size-finding) |
+| `10K/day` target | with the full `162`-currency scope, `10K/day` is no longer guaranteed by this implementation and depends on favorable request reuse | [Investigation - Honest Limit](./documentation/investigation/investigation.md#honest-limit) |
+
+## Design Links
+
+| Item | Link |
+| --- | --- |
+| API and I/O | [documentation/api-interface/api-io.md](./documentation/api-interface/api-io.md) |
+| Investigation | [documentation/investigation/investigation.md](./documentation/investigation/investigation.md) |
+| Sequence diagram | [documentation/sequence-diagram/sequence-diagram.png](./documentation/sequence-diagram/sequence-diagram.png) |
+| Sequence source | [documentation/sequence-diagram/sequence-diagram.puml](./documentation/sequence-diagram/sequence-diagram.puml) |
+
+## API Example
+
+```bash
+curl "http://localhost:8081/rates?from=USD&to=JPY"
+```
+
+Success:
+
+```json
+{
+  "from": "USD",
+  "to": "JPY",
+  "price": 0.71810472617368925,
+  "time_stamp": "2026-05-03T07:20:44.214Z"
+}
+```
+
+## Edge Cases
+
+| Case | Handling |
+| --- | --- |
+| same `from` and `to` | return `200` with price `1`, no upstream call |
+| unsupported `from` or `to` | `400` with `FX_400_UNSUPPORTED_CURRENCY` |
+| missing `from` or `to` | `400` with `FX_400_MISSING_QUERY_PARAM` |
+| repeated requests for same `from` within freshness window | serve from Redis, do not call upstream again |
+| concurrent requests for same stale `from` in one app instance | local lock prevents duplicate upstream refresh |
+| concurrent requests for same stale `from` across multiple app instances | not fully prevented yet; distributed lock is out of scope |
+| too many concurrent requests | `429` with `FX_429_TOO_MANY_REQUESTS` |
+| upstream auth failure | `502` with `FX_502_UPSTREAM_AUTH` |
+| upstream unavailable | `503` with `FX_503_UPSTREAM_UNAVAILABLE` |
+| requested pair missing after refresh | `502` with `FX_502_PAIR_NOT_FOUND` |
+
+## Disclaimer
+
+| Item | Note |
+| --- | --- |
+| AI assistance | significant parts of investigation, design notes, documentation, and implementation support used AI assistance |
+| final ownership | review and final submission remain with repository owner |

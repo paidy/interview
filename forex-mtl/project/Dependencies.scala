@@ -10,7 +10,9 @@ object Dependencies {
     val circe      = "0.14.2"
     val pureConfig = "0.17.4"
 
-    val kindProjector  = "0.13.2"
+    val enumeratum = "1.7.3"
+
+    val kindProjector  = "0.13.4"
     val logback        = "1.2.3"
     val scalaCheck     = "1.15.3"
     val scalaTest      = "3.2.7"
@@ -27,12 +29,18 @@ object Dependencies {
 
     lazy val http4sDsl       = http4s("http4s-dsl")
     lazy val http4sServer    = http4s("http4s-blaze-server")
+    lazy val http4sClient    = http4s("http4s-blaze-client")
     lazy val http4sCirce     = http4s("http4s-circe")
     lazy val circeCore       = circe("circe-core")
     lazy val circeGeneric    = circe("circe-generic")
     lazy val circeGenericExt = circe("circe-generic-extras")
     lazy val circeParser     = circe("circe-parser")
     lazy val pureConfig      = "com.github.pureconfig" %% "pureconfig" % Versions.pureConfig
+
+    lazy val enumeratum           = "com.beachape" %% "enumeratum"            % Versions.enumeratum
+    lazy val enumeratumCirce      = "com.beachape" %% "enumeratum-circe"      % Versions.enumeratum
+    lazy val enumeratumCats       = "com.beachape" %% "enumeratum-cats"       % Versions.enumeratum
+    lazy val enumeratumScalaCheck = "com.beachape" %% "enumeratum-scalacheck" % Versions.enumeratum
 
     // Compiler plugins
     lazy val kindProjector = "org.typelevel" %% "kind-projector" % Versions.kindProjector cross CrossVersion.full

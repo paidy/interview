@@ -8,7 +8,7 @@ import forex.programs.RatesProgram
 import forex.programs.rates.Protocol.GetRatesRequest
 import forex.programs.rates.errors.Error
 import io.circe.Json
-import org.http4s.{ Method, Request, Response, Status, Uri }
+import org.http4s.{ MediaType, Method, Request, Response, Status, Uri }
 import org.http4s.circe._
 import org.http4s.implicits._
 import org.scalatest.GivenWhenThen
@@ -32,6 +32,15 @@ class RatesHttpRoutesSpec extends AnyFunSuite with Matchers with GivenWhenThen {
 
   private def get(program: RatesProgram[IO], uri: Uri): Response[IO] =
     new RatesHttpRoutes[IO](program).routes.orNotFound.run(Request[IO](Method.GET, uri)).unsafeRunSync()
+
+  private def errorMessage(response: Response[IO]): String = {
+    response.contentType.map(_.mediaType) shouldBe Some(MediaType.application.json)
+    val json = response.as[Json].unsafeRunSync()
+    json.asObject.map(_.keys.toList) shouldBe Some(List("error"))
+    val message = json.hcursor.get[String]("error").getOrElse(fail(s"no string error field in $json"))
+    message should not be empty
+    message
+  }
 
   test("GET /rates returns 200 with the rate for the requested pair as JSON") {
     Given("a program that has a rate for any pair")
@@ -62,6 +71,98 @@ class RatesHttpRoutesSpec extends AnyFunSuite with Matchers with GivenWhenThen {
     val json = response.as[Json].unsafeRunSync()
     json.hcursor.get[String]("from") shouldBe Right("USD")
     json.hcursor.get[String]("to") shouldBe Right("JPY")
+  }
+
+  test("an unknown from currency returns 400") {
+    Given("a program that has a rate for any pair")
+    When("a rate is requested with an unknown from currency")
+    val response = get(echoProgram, uri"/rates?from=XYZ&to=JPY")
+
+    Then("the response is 400 Bad Request")
+    response.status shouldBe Status.BadRequest
+
+    And("the error names the unknown currency and the from parameter")
+    val message = errorMessage(response)
+    message should include("XYZ")
+    message should include("'from'")
+  }
+
+  test("an unknown to currency returns 400") {
+    Given("a program that has a rate for any pair")
+    When("a rate is requested with an unknown to currency")
+    val response = get(echoProgram, uri"/rates?from=USD&to=XYZ")
+
+    Then("the response is 400 Bad Request")
+    response.status shouldBe Status.BadRequest
+
+    And("the error names the unknown currency and the to parameter")
+    val message = errorMessage(response)
+    message should include("XYZ")
+    message should include("'to'")
+  }
+
+  test("two unknown currencies are both reported") {
+    Given("a program that has a rate for any pair")
+    When("a rate is requested with unknown from and to currencies")
+    val response = get(echoProgram, uri"/rates?from=ABC&to=XYZ")
+
+    Then("the response is 400 Bad Request")
+    response.status shouldBe Status.BadRequest
+
+    And("the error names each unknown currency with its parameter")
+    val message = errorMessage(response)
+    message should include("'ABC' for query parameter 'from'")
+    message should include("'XYZ' for query parameter 'to'")
+  }
+
+  test("a missing from returns 400") {
+    Given("a program that has a rate for any pair")
+    When("a rate is requested without a from parameter")
+    val response = get(echoProgram, uri"/rates?to=JPY")
+
+    Then("the response is 400 Bad Request")
+    response.status shouldBe Status.BadRequest
+
+    And("the error names the missing from parameter")
+    errorMessage(response) should include("'from'")
+  }
+
+  test("a missing to returns 400") {
+    Given("a program that has a rate for any pair")
+    When("a rate is requested without a to parameter")
+    val response = get(echoProgram, uri"/rates?from=USD")
+
+    Then("the response is 400 Bad Request")
+    response.status shouldBe Status.BadRequest
+
+    And("the error names the missing to parameter")
+    errorMessage(response) should include("'to'")
+  }
+
+  test("no query parameters returns 400 naming both") {
+    Given("a program that has a rate for any pair")
+    When("a rate is requested without any parameters")
+    val response = get(echoProgram, uri"/rates")
+
+    Then("the response is 400 Bad Request")
+    response.status shouldBe Status.BadRequest
+
+    And("the error names both missing parameters")
+    val message = errorMessage(response)
+    message should include("'from'")
+    message should include("'to'")
+  }
+
+  test("an empty currency value returns 400") {
+    Given("a program that has a rate for any pair")
+    When("a rate is requested with an empty from value")
+    val response = get(echoProgram, uri"/rates?from=&to=JPY")
+
+    Then("the response is 400 Bad Request")
+    response.status shouldBe Status.BadRequest
+
+    And("the error names the from parameter")
+    errorMessage(response) should include("'from'")
   }
 
 }

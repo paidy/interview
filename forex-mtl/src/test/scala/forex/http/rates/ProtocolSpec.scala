@@ -27,22 +27,15 @@ class ProtocolSpec extends AnyFunSuite with Matchers {
     )
   }
 
-  test("Currency encodes to its currency code") {
-    val currencies: List[(Currency, String)] = List(
-      Currency.AUD -> "AUD",
-      Currency.CAD -> "CAD",
-      Currency.CHF -> "CHF",
-      Currency.EUR -> "EUR",
-      Currency.GBP -> "GBP",
-      Currency.NZD -> "NZD",
-      Currency.JPY -> "JPY",
-      Currency.SGD -> "SGD",
-      Currency.USD -> "USD"
+  test("ErrorResponse encodes to JSON with an error field") {
+    ErrorResponse("something went wrong").asJson shouldBe Json.obj(
+      "error" -> Json.fromString("something went wrong")
     )
+  }
 
-    currencies.foreach {
-      case (currency, code) =>
-        currency.asJson shouldBe Json.fromString(code)
+  test("Currency encodes to its currency code") {
+    Currency.values.foreach { currency =>
+      currency.asJson shouldBe Json.fromString(currency.entryName)
     }
   }
 

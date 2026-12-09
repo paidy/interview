@@ -7,8 +7,14 @@ case class Rate(
 )
 
 object Rate {
-  final case class Pair(
+  sealed abstract case class Pair(
       from: Currency,
       to: Currency
   )
+
+  object Pair {
+    def of(from: Currency, to: Currency): Option[Pair] =
+      if (from == to) None
+      else Some(new Pair(from, to) {})
+  }
 }

@@ -15,13 +15,15 @@ import org.scalatest.matchers.should.Matchers
 
 class ProgramSpec extends AnyFunSuite with Matchers with GivenWhenThen {
 
+  private def pair(from: Currency, to: Currency): Rate.Pair = Rate.Pair.of(from, to).get
+
   private val rate = Rate(
-    Rate.Pair(Currency.USD, Currency.JPY),
+    pair(Currency.USD, Currency.JPY),
     Price(BigDecimal("0.71810472")),
     Timestamp(OffsetDateTime.parse("2019-01-01T00:00:00Z"))
   )
 
-  test("returns the service's rate for the pair built from the request") {
+  test("returns the service's rate for the request's pair") {
     Given("a service that has a rate for any pair")
     val service = new RatesService[IO] {
       override def get(pair: Rate.Pair): IO[Either[RatesServiceError, Rate]] =
@@ -29,10 +31,10 @@ class ProgramSpec extends AnyFunSuite with Matchers with GivenWhenThen {
     }
 
     When("the program is asked for a rate for EUR to GBP")
-    val result = Program[IO](service).get(GetRatesRequest(Currency.EUR, Currency.GBP)).unsafeRunSync()
+    val result = Program[IO](service).get(GetRatesRequest(pair(Currency.EUR, Currency.GBP))).unsafeRunSync()
 
     Then("it returns the service's rate for EUR to GBP")
-    result shouldBe Right(rate.copy(pair = Rate.Pair(Currency.EUR, Currency.GBP)))
+    result shouldBe Right(rate.copy(pair = pair(Currency.EUR, Currency.GBP)))
   }
 
   test("turns a service lookup failure into a program lookup failure") {
@@ -43,7 +45,7 @@ class ProgramSpec extends AnyFunSuite with Matchers with GivenWhenThen {
     }
 
     When("the program is asked for a rate for USD to JPY")
-    val result = Program[IO](service).get(GetRatesRequest(Currency.USD, Currency.JPY)).unsafeRunSync()
+    val result = Program[IO](service).get(GetRatesRequest(pair(Currency.USD, Currency.JPY))).unsafeRunSync()
 
     Then("it returns a program lookup failure with the same message")
     result shouldBe Left(RateLookupFailed("one-frame is down"))

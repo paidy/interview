@@ -22,12 +22,22 @@ class RatesHttpRoutesSpec extends AnyFunSuite with Matchers with GivenWhenThen {
       IO.pure(
         Right(
           Rate(
-            Rate.Pair(request.from, request.to),
+            request.pair,
             Price(BigDecimal("0.71810472")),
             Timestamp(OffsetDateTime.parse("2019-01-01T00:00:00Z"))
           )
         )
       )
+  }
+
+  private def failingProgram(error: Error): RatesProgram[IO] = new RatesProgram[IO] {
+    override def get(request: GetRatesRequest): IO[Either[Error, Rate]] =
+      IO.pure(Left(error))
+  }
+
+  private val unreachableProgram = new RatesProgram[IO] {
+    override def get(request: GetRatesRequest): IO[Either[Error, Rate]] =
+      IO.raiseError(new IllegalStateException("the program must not be called"))
   }
 
   private def get(program: RatesProgram[IO], uri: Uri): Response[IO] =
@@ -163,6 +173,34 @@ class RatesHttpRoutesSpec extends AnyFunSuite with Matchers with GivenWhenThen {
 
     And("the error names the from parameter")
     errorMessage(response) should include("'from'")
+  }
+
+  test("the same currency for from and to returns 400 without reaching the program") {
+    Given("a program that fails the test if it is called")
+    When("a rate is requested from USD to USD")
+    val response = get(unreachableProgram, uri"/rates?from=USD&to=USD")
+
+    Then("the response is 400 Bad Request")
+    response.status shouldBe Status.BadRequest
+
+    And("the error says the currencies must be different and names the currency")
+    val message = errorMessage(response)
+    message should include("different")
+    message should include("USD")
+  }
+
+  test("a rate lookup failure from the program returns 503") {
+    Given("a program whose rate lookup fails")
+    val program = failingProgram(Error.RateLookupFailed("one-frame is down"))
+
+    When("a rate is requested for USD to JPY")
+    val response = get(program, uri"/rates?from=USD&to=JPY")
+
+    Then("the response is 503 Service Unavailable")
+    response.status shouldBe Status.ServiceUnavailable
+
+    And("the error does not expose the internal failure message")
+    errorMessage(response) should not include "one-frame is down"
   }
 
 }

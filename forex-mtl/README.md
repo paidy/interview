@@ -11,7 +11,7 @@ Tested with JDK 11; the scaffold's sbt 1.8.0 does not start on JDK 27.
 docker run -p 8081:8080 paidyinc/one-frame   # One-Frame on 8081
 sbt run                                      # the proxy on 8080
 curl 'localhost:8080/rates?from=USD&to=JPY'
-sbt test
+sbt test                                     # One-Frame not needed
 ```
 
 `ONE_FRAME_TOKEN` overrides the token from `application.conf`.
@@ -23,8 +23,8 @@ availability and fast answers: no request waits for One-Frame.
 
 Every 3 minutes one call fetches all 72 pairs from One-Frame into memory.
 Requests are answered from memory, and a rate older than 5 minutes is not
-served. That is 481 One-Frame calls a day, or 962 if every refresh needs its
-retry, whatever the number of requests.
+served. That is at most 481 One-Frame calls in any 24 hours, or 962 if every
+refresh needs its retry, whatever the number of requests.
 
 ## Decisions
 
@@ -36,8 +36,8 @@ retry, whatever the number of requests.
 - **All rates or none, not a partial update.** One missing or unreadable
   pair fails the whole fetch, so the cached rates always come from a single
   One-Frame answer.
-- **One retry after a fixed delay, not a backoff.** The quota has room for one
-  retry per refresh, so there is nothing to back off from.
+- **One retry after a fixed delay, not a backoff.** With a single retry there
+  is nothing to back off, and a second retry does not fit the quota.
 - **A rate from a currency to itself is a 400, not 1.** One-Frame has no such
   rate, and answering 1 would mean inventing a timestamp too.
 - **The first refresh runs before the server listens, not after.** A normal
@@ -57,25 +57,27 @@ Under `app.rates` in `application.conf`:
 | `request-timeout` | 10 seconds | for one whole call; a guess, One-Frame answered in 15 ms locally |
 | `max-retries` | 1 | a second retry does not fit the quota |
 | `retry-delay` | 60 seconds | rides out an outage of about a minute |
-| `refresh-interval` | 3 minutes | the shortest round value for which a retry fits the quota |
+| `refresh-interval` | 3 minutes | the shortest whole number of minutes for which a retry fits the quota |
 
 The configuration fails to load unless these hold:
 
-    attempts = max-retries + 1
-    window   = attempts * request-timeout + max-retries * retry-delay
+    attempts  = max-retries + 1
+    window    = attempts * request-timeout + max-retries * retry-delay
+    refreshes = ceil(24 hours / refresh-interval) + 1
 
-    window < refresh-interval                                      80 s < 180 s
-    refresh-interval + window < max-age                            260 s < 300 s
-    (24 hours / refresh-interval + 1) * attempts <= daily-quota    962 <= 1000
+    window < refresh-interval                 80 s < 180 s
+    refresh-interval + window < max-age       260 s < 300 s
+    refreshes * attempts <= daily-quota       962 <= 1000
 
 So a refresh and its retries finish before the next refresh and before the
 cached rates turn stale, and the quota holds even if every refresh uses all
 its attempts. If a refresh and its retry both fail, the service answers 503
 once the rates are 5 minutes old, until the next refresh, about a minute.
 
-A 4-minute interval with a 30-second delay leaves more spare quota (722
-calls) but makes that 503 last about three minutes. A 2-minute interval with
-no retries (721 calls) survives one failed refresh without a 503.
+Other values load too. A 4-minute interval with a 30-second delay uses at
+most 722 calls but makes that 503 last about three minutes. A 2-minute
+interval with no retries uses at most 721 and survives one failed refresh
+without a 503, but spends them every day.
 
 ## API
 
@@ -86,15 +88,16 @@ no retries (721 calls) survives one failed refresh without a 503.
 ```
 
 Errors are `{"error": "<message>"}`: 400 when `from` or `to` is missing, not a
-supported currency, or the same as the other; 503 when there is no rate
-younger than `max-age`.
+supported currency, or the same as the other; 503 when the cached rate is
+older than `max-age` or there is none yet.
 
 ## Assumptions
 
 1. The supported currencies are the nine in the scaffold; the brief does not
    list them.
-2. Every One-Frame call counts against the quota, failed ones included.
-   Calls rejected for an invalid pair or a bad token were observed not to.
+2. The quota arithmetic counts every One-Frame call, failed ones included.
+   That is conservative: calls rejected for an invalid pair or a bad token
+   were observed not to count.
 3. The proxy's clock and One-Frame's agree; locally they differed by 10 ms.
    With One-Frame more than 40 seconds behind, rates could turn stale while
    a refresh is being retried. With it ahead, rates would be served that

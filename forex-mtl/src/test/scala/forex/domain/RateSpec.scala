@@ -17,4 +17,10 @@ class RateSpec extends AnyFunSuite with Matchers {
     }
   }
 
+  test("all holds the 72 pairs of different currencies (within One-Frame's measured 339 pairs per request)") {
+    Rate.Pair.all.size shouldBe 72
+    Rate.Pair.all.distinct.size shouldBe 72
+    Rate.Pair.all.size should be <= 339
+  }
+
 }

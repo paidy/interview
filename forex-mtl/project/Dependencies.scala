@@ -11,6 +11,7 @@ object Dependencies {
     val circe       = "0.14.2"
     val pureConfig  = "0.17.4"
     val enumeratum  = "1.7.5"
+    val log4cats    = "2.6.0"
 
     val kindProjector           = "0.13.2"
     val logback                 = "1.2.3"
@@ -25,10 +26,11 @@ object Dependencies {
     def http4s(artifact: String): ModuleID      = "org.http4s" %% artifact % Versions.http4s
     def http4sBlaze(artifact: String): ModuleID = "org.http4s" %% artifact % Versions.http4sBlaze
 
-    lazy val cats       = "org.typelevel" %% "cats-core"   % Versions.cats
-    lazy val catsEffect = "org.typelevel" %% "cats-effect" % Versions.catsEffect
-    lazy val fs2        = "co.fs2"        %% "fs2-core"    % Versions.fs2
-    lazy val enumeratum = "com.beachape"  %% "enumeratum"  % Versions.enumeratum
+    lazy val cats       = "org.typelevel" %% "cats-core"      % Versions.cats
+    lazy val catsEffect = "org.typelevel" %% "cats-effect"    % Versions.catsEffect
+    lazy val fs2        = "co.fs2"        %% "fs2-core"       % Versions.fs2
+    lazy val enumeratum = "com.beachape"  %% "enumeratum"     % Versions.enumeratum
+    lazy val log4cats   = "org.typelevel" %% "log4cats-slf4j" % Versions.log4cats
 
     lazy val http4sDsl       = http4s("http4s-dsl")
     lazy val http4sServer    = http4sBlaze("http4s-blaze-server")
@@ -47,10 +49,12 @@ object Dependencies {
     lazy val logback = "ch.qos.logback" % "logback-classic" % Versions.logback
 
     // Test
-    lazy val scalaTest               = "org.scalatest"     %% "scalatest"       % Versions.scalaTest
-    lazy val scalaCheck              = "org.scalacheck"    %% "scalacheck"      % Versions.scalaCheck
-    lazy val catsScalaCheck          = "io.chrisdavenport" %% "cats-scalacheck" % Versions.catsScalaCheck
-    lazy val scalaTestPlusScalaCheck = "org.scalatestplus" %% "scalacheck-1-15" % Versions.scalaTestPlusScalaCheck
+    lazy val scalaTest               = "org.scalatest"     %% "scalatest"           % Versions.scalaTest
+    lazy val scalaCheck              = "org.scalacheck"    %% "scalacheck"          % Versions.scalaCheck
+    lazy val catsScalaCheck          = "io.chrisdavenport" %% "cats-scalacheck"     % Versions.catsScalaCheck
+    lazy val scalaTestPlusScalaCheck = "org.scalatestplus" %% "scalacheck-1-15"     % Versions.scalaTestPlusScalaCheck
+    lazy val log4catsNoOp            = "org.typelevel"     %% "log4cats-noop"       % Versions.log4cats
+    lazy val catsEffectTestkit       = "org.typelevel"     %% "cats-effect-testkit" % Versions.catsEffect
   }
 
 }

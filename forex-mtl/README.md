@@ -22,6 +22,14 @@ cannot be provided.
 - A 503 does not expose details of the upstream failure.
 - Freshness is judged by One-Frame's `time_stamp`, not by when we fetched the
   rate.
+- All pairs are fetched in one One-Frame request. Beyond 18 currencies the
+  fetch would have to be split, with each request counting against the quota.
+
+## Scope
+
+The service is one process with an in-memory cache. It was not split into
+separately deployable components or containerised, to keep it local and
+simple.
 
 ## One-Frame, as observed
 
@@ -30,5 +38,7 @@ cannot be provided.
 - A pair it has no rate for (such as USDUSD) is omitted silently, so the client
   checks that every requested pair is present.
 - `time_stamp` is the current time on every call.
+- One request takes at most 339 pairs; 340 gives a 400 with an empty body. That
+  covers up to 18 currencies (306 pairs). The nine supported need 72.
 - Past the quota it answers `{"error": "Quota reached"}`. A batch of pairs
   counts as one call. Rejected calls (invalid pair, bad token) did not count.

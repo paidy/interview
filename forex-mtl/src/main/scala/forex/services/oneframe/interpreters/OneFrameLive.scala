@@ -1,7 +1,7 @@
 package forex.services.oneframe.interpreters
 
 import cats.data.NonEmptyList
-import cats.effect.Sync
+import cats.effect.Concurrent
 import cats.syntax.applicative._
 import cats.syntax.applicativeError._
 import cats.syntax.either._
@@ -17,7 +17,7 @@ import org.http4s.{ Method, Request, Response, Status, Uri }
 import org.http4s.circe._
 import org.http4s.client.Client
 
-class OneFrameLive[F[_]: Sync](client: Client[F], config: OneFrameConfig) extends Algebra[F] {
+class OneFrameLive[F[_]: Concurrent](client: Client[F], config: OneFrameConfig) extends Algebra[F] {
 
   private val ratesUri: Uri = config.uri / "rates"
 

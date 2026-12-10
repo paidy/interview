@@ -1,7 +1,7 @@
 package forex.http
 package rates
 
-import cats.{ Defer, Monad }
+import cats.Monad
 import cats.data.ValidatedNel
 import cats.syntax.apply._
 import cats.syntax.either._
@@ -16,7 +16,7 @@ import org.http4s.{ HttpRoutes, ParseFailure }
 import org.http4s.dsl.Http4sDsl
 import org.http4s.server.Router
 
-class RatesHttpRoutes[F[_]: Defer: Monad](rates: RatesProgram[F]) extends Http4sDsl[F] {
+class RatesHttpRoutes[F[_]: Monad](rates: RatesProgram[F]) extends Http4sDsl[F] {
 
   import Converters._, QueryParams._, Protocol._
 

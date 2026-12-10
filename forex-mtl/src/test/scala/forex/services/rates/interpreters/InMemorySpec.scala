@@ -3,8 +3,8 @@ package forex.services.rates.interpreters
 import java.time.OffsetDateTime
 
 import cats.data.NonEmptyList
-import cats.effect.IO
-import cats.effect.concurrent.Ref
+import cats.effect.{ IO, Ref }
+import cats.effect.unsafe.implicits.global
 import forex.domain.{ Currency, Price, Rate, Timestamp }
 import org.scalatest.GivenWhenThen
 import org.scalatest.funsuite.AnyFunSuite

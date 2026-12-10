@@ -15,13 +15,13 @@ class GetRateProgram[F[_]: Apply: Clock](
 ) extends Algebra[F] {
 
   override def get(request: Protocol.GetRatesRequest): F[Error Either Rate] =
-    (ratesService.get(request.pair), Clock[F].realTime(MILLISECONDS)).mapN(freshRate)
+    (ratesService.get(request.pair), Clock[F].realTime).mapN(freshRate)
 
-  private def freshRate(cached: Option[Rate], nowMillis: Long): Error Either Rate =
+  private def freshRate(cached: Option[Rate], now: FiniteDuration): Error Either Rate =
     cached match {
       case None       => Left(Error.RateNotAvailableYet)
       case Some(rate) =>
-        val age = (nowMillis - rate.timestamp.value.toInstant.toEpochMilli).millis
+        val age = (now.toMillis - rate.timestamp.value.toInstant.toEpochMilli).millis
         if (age > maxAge) Left(Error.StaleRate(age)) else Right(rate)
     }
 

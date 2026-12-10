@@ -1,7 +1,6 @@
 package forex.services.rates
 
-import cats.effect.Sync
-import cats.effect.concurrent.Ref
+import cats.effect.{ Ref, Sync }
 import cats.syntax.functor._
 import forex.domain.Rate
 import interpreters._

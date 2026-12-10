@@ -1,6 +1,6 @@
 package forex
 
-import cats.effect.{ Concurrent, Timer }
+import cats.effect.{ Async, Temporal }
 import cats.syntax.functor._
 import forex.config.ApplicationConfig
 import forex.http.rates.RatesHttpRoutes
@@ -10,7 +10,7 @@ import org.http4s._
 import org.http4s.implicits._
 import org.http4s.server.middleware.{ AutoSlash, Timeout }
 
-class Module[F[_]: Concurrent: Timer](config: ApplicationConfig, ratesService: RatesService[F]) {
+class Module[F[_]: Temporal](config: ApplicationConfig, ratesService: RatesService[F]) {
 
   private val ratesProgram: RatesProgram[F] = RatesProgram[F](ratesService, config.rates.maxAge)
 
@@ -37,7 +37,7 @@ class Module[F[_]: Concurrent: Timer](config: ApplicationConfig, ratesService: R
 
 object Module {
 
-  def make[F[_]: Concurrent: Timer](config: ApplicationConfig): F[Module[F]] =
+  def make[F[_]: Async](config: ApplicationConfig): F[Module[F]] =
     RatesServices.emptyInMemory[F].map(ratesService => new Module[F](config, ratesService))
 
 }

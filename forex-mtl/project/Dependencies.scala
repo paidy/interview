@@ -3,13 +3,14 @@ import sbt._
 object Dependencies {
 
   object Versions {
-    val cats       = "2.6.1"
-    val catsEffect = "2.5.1"
-    val fs2        = "2.5.4"
-    val http4s     = "0.22.15"
-    val circe      = "0.14.2"
-    val pureConfig = "0.17.4"
-    val enumeratum = "1.7.5"
+    val cats        = "2.10.0"
+    val catsEffect  = "3.5.7"
+    val fs2         = "3.9.3"
+    val http4s      = "0.23.24"
+    val http4sBlaze = "0.23.16"
+    val circe       = "0.14.2"
+    val pureConfig  = "0.17.4"
+    val enumeratum  = "1.7.5"
 
     val kindProjector           = "0.13.2"
     val logback                 = "1.2.3"
@@ -20,8 +21,9 @@ object Dependencies {
   }
 
   object Libraries {
-    def circe(artifact: String): ModuleID  = "io.circe"   %% artifact % Versions.circe
-    def http4s(artifact: String): ModuleID = "org.http4s" %% artifact % Versions.http4s
+    def circe(artifact: String): ModuleID       = "io.circe"   %% artifact % Versions.circe
+    def http4s(artifact: String): ModuleID      = "org.http4s" %% artifact % Versions.http4s
+    def http4sBlaze(artifact: String): ModuleID = "org.http4s" %% artifact % Versions.http4sBlaze
 
     lazy val cats       = "org.typelevel" %% "cats-core"   % Versions.cats
     lazy val catsEffect = "org.typelevel" %% "cats-effect" % Versions.catsEffect
@@ -29,8 +31,8 @@ object Dependencies {
     lazy val enumeratum = "com.beachape"  %% "enumeratum"  % Versions.enumeratum
 
     lazy val http4sDsl       = http4s("http4s-dsl")
-    lazy val http4sServer    = http4s("http4s-blaze-server")
-    lazy val http4sClient    = http4s("http4s-blaze-client")
+    lazy val http4sServer    = http4sBlaze("http4s-blaze-server")
+    lazy val http4sClient    = http4sBlaze("http4s-blaze-client")
     lazy val http4sCirce     = http4s("http4s-circe")
     lazy val circeCore       = circe("circe-core")
     lazy val circeGeneric    = circe("circe-generic")

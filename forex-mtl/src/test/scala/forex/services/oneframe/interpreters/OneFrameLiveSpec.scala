@@ -7,8 +7,8 @@ import java.util.concurrent.TimeoutException
 import scala.concurrent.duration._
 
 import cats.data.NonEmptyList
-import cats.effect.{ IO, Resource }
-import cats.effect.concurrent.Ref
+import cats.effect.{ IO, Ref, Resource }
+import cats.effect.unsafe.implicits.global
 import forex.config.OneFrameConfig
 import forex.domain.{ Currency, Price, Rate, Timestamp }
 import forex.services.oneframe.errors.Error
@@ -187,8 +187,8 @@ class OneFrameLiveSpec extends AnyFunSuite with Matchers with GivenWhenThen {
   test("a body that fails mid-read returns a failed request and get does not raise") {
     Given("One-Frame answers 200 with a body stream that fails after the first byte")
     val exception = new RuntimeException("reset")
-    val client    = clientRespondingWith(
-      Response[IO](Status.Ok).withBodyStream(Stream.emit('['.toByte) ++ Stream.raiseError[IO](exception))
+    val client    = Client[IO](_ =>
+      Resource.pure(Response[IO](Status.Ok).withBodyStream(Stream.emit('['.toByte) ++ Stream.raiseError[IO](exception)))
     )
 
     When("a rate is requested")

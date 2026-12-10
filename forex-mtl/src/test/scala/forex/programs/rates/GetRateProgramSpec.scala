@@ -2,12 +2,13 @@ package forex.programs.rates
 
 import java.time.{ Instant, ZoneOffset }
 import java.time.temporal.ChronoUnit
-import java.util.concurrent.TimeUnit
 
 import scala.concurrent.duration._
 
+import cats.Applicative
 import cats.data.NonEmptyList
 import cats.effect.{ Clock, IO }
+import cats.effect.unsafe.implicits.global
 import forex.domain.{ Currency, Price, Rate, Timestamp }
 import forex.programs.rates.Protocol.GetRatesRequest
 import forex.programs.rates.errors.Error
@@ -22,8 +23,9 @@ class GetRateProgramSpec extends AnyFunSuite with Matchers with GivenWhenThen {
   private val maxAge = 5.minutes
 
   private implicit val fixedClock: Clock[IO] = new Clock[IO] {
-    override def realTime(unit: TimeUnit): IO[Long]  = IO.pure(unit.convert(now.toEpochMilli, MILLISECONDS))
-    override def monotonic(unit: TimeUnit): IO[Long] =
+    override def applicative: Applicative[IO]  = Applicative[IO]
+    override def realTime: IO[FiniteDuration]  = IO.pure(now.toEpochMilli.millis)
+    override def monotonic: IO[FiniteDuration] =
       IO.raiseError(new IllegalStateException("the real time must be read"))
   }
 

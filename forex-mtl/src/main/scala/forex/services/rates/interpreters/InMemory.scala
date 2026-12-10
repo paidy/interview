@@ -2,7 +2,7 @@ package forex.services.rates.interpreters
 
 import cats.Functor
 import cats.data.NonEmptyList
-import cats.effect.concurrent.Ref
+import cats.effect.Ref
 import cats.syntax.functor._
 import forex.domain.Rate
 import forex.services.rates.Algebra

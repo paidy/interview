@@ -5,6 +5,7 @@ import java.time.OffsetDateTime
 import scala.concurrent.duration._
 
 import cats.effect.IO
+import cats.effect.unsafe.implicits.global
 import forex.domain.{ Price, Rate, Timestamp }
 import forex.programs.RatesProgram
 import forex.programs.rates.Protocol.GetRatesRequest

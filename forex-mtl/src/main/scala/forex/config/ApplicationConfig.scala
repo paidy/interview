@@ -68,8 +68,8 @@ object RatesConfig {
             s"must be less than refresh-interval $refreshInterval"
         ),
         Option.when(refreshInterval + window >= maxAge)(
-          s"the last retry must land before cached rates turn stale: refresh-interval $refreshInterval + " +
-            s"the worst-case failed window of $window must be less than max-age $maxAge"
+          s"a refresh and its retries must finish before cached rates turn stale: refresh-interval " +
+            s"$refreshInterval + the worst-case failed window of $window must be less than max-age $maxAge"
         ),
         Option.when(dailyCalls > dailyQuota)(
           s"refreshing must stay within the daily quota: up to $dailyCalls calls a day exceed daily-quota $dailyQuota"

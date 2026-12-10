@@ -34,8 +34,8 @@ trait RefreshRatesProgramFixture extends SamplePairs { this: Assertions =>
   protected val nothingStored            = List(None, None)
   protected val failure                  = OneFrameError.Rejected("Quota reached")
 
-  protected val interval   = 4.minutes
-  protected val retryDelay = 30.seconds
+  protected val interval   = 3.minutes
+  protected val retryDelay = 60.seconds
 
   // TestControl's clock starts at zero; a later start tells ticks counted from it apart from multiples of the interval.
   protected val startDelay = 100.seconds

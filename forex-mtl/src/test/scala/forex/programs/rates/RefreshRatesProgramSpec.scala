@@ -25,7 +25,7 @@ class RefreshRatesProgramSpec extends AnyFunSuite with Matchers with GivenWhenTh
     When("a refresh runs")
     val (_, calls, stored) = run(ratesConfig(), failed, ok)(_.refresh)
 
-    Then("the retry was called 30 seconds after the first call")
+    Then("the retry was called one retry delay after the first call")
     calls shouldBe Vector(Duration.Zero, retryDelay)
 
     And("the rates for USD/JPY and EUR/GBP are stored")
@@ -39,7 +39,7 @@ class RefreshRatesProgramSpec extends AnyFunSuite with Matchers with GivenWhenTh
     When("a refresh runs")
     val (_, calls, stored) = run(twoRetries, failed, failed, failed)(_.refresh)
 
-    Then("One-Frame was called three times, each 30 seconds after the previous call")
+    Then("One-Frame was called three times, each one retry delay after the previous call")
     calls shouldBe Vector(Duration.Zero, retryDelay, 2 * retryDelay)
 
     And("nothing is stored")
@@ -48,9 +48,9 @@ class RefreshRatesProgramSpec extends AnyFunSuite with Matchers with GivenWhenTh
 
   test("refreshForever refreshes at each tick counted from the start, also after a refresh that needed a retry") {
     Given("One-Frame fails at the first tick, then answers with rates")
-    When("the program refreshes forever for three intervals and one minute")
+    When("the program refreshes forever for three and a half intervals")
     val (outcome, calls, stored) =
-      run(ratesConfig(), failed, ok, ok, ok)(refreshForeverFor(3 * interval + 1.minute))
+      run(ratesConfig(), failed, ok, ok, ok)(refreshForeverFor(3 * interval + interval / 2))
 
     Then("the first tick's call and its retry came one interval and one retry delay after the start")
     calls.take(2) shouldBe Vector(interval, interval + retryDelay)
@@ -67,9 +67,9 @@ class RefreshRatesProgramSpec extends AnyFunSuite with Matchers with GivenWhenTh
 
   test("a refresh that fails after an earlier success keeps the earlier rates") {
     Given("One-Frame answers with rates at the first tick, then fails the second tick's call and its retry")
-    When("the program refreshes forever for two intervals and one minute")
+    When("the program refreshes forever for two and a half intervals")
     val (_, calls, stored) =
-      run(ratesConfig(), ok, failed, failed)(refreshForeverFor(2 * interval + 1.minute))
+      run(ratesConfig(), ok, failed, failed)(refreshForeverFor(2 * interval + interval / 2))
 
     Then("One-Frame was called at the first tick, then at the second tick and once more a retry delay later")
     calls shouldBe Vector(interval, 2 * interval, 2 * interval + retryDelay)
@@ -80,9 +80,9 @@ class RefreshRatesProgramSpec extends AnyFunSuite with Matchers with GivenWhenTh
 
   test("refreshForever skips ticks missed during an overrun and resumes at the next future tick") {
     Given("One-Frame takes two intervals and 17 seconds to answer the first tick's call")
-    When("the program refreshes forever for four intervals and one minute")
+    When("the program refreshes forever for four and a half intervals")
     val (outcome, calls, stored) =
-      run(ratesConfig(), okAfter(2 * interval + 17.seconds), ok)(refreshForeverFor(4 * interval + 1.minute))
+      run(ratesConfig(), okAfter(2 * interval + 17.seconds), ok)(refreshForeverFor(4 * interval + interval / 2))
 
     Then("the next call came at the fourth tick, skipping the second and third")
     calls shouldBe Vector(interval, 4 * interval)

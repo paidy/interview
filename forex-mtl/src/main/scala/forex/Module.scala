@@ -1,19 +1,28 @@
 package forex
 
-import cats.effect.{ Concurrent, Timer }
+import cats.ApplicativeThrow
+import cats.data.NonEmptyList
+import cats.effect.{ Async, Resource, Temporal }
+import cats.syntax.option._
 import forex.config.ApplicationConfig
+import forex.domain.Rate
 import forex.http.rates.RatesHttpRoutes
-import forex.services._
-import forex.programs._
+import forex.programs.rates.{ GetRateAlgebra, GetRateProgram, RefreshRatesAlgebra, RefreshRatesProgram }
+import forex.services.rates.RatesCacheAlgebra
 import org.http4s._
+import org.http4s.blaze.client.BlazeClientBuilder
 import org.http4s.implicits._
 import org.http4s.server.middleware.{ AutoSlash, Timeout }
+import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.slf4j.Slf4jLogger
 
-class Module[F[_]: Concurrent: Timer](config: ApplicationConfig) {
+class Module[F[_]: Temporal](
+    config: ApplicationConfig,
+    ratesCache: RatesCacheAlgebra[F],
+    refreshRates: RefreshRatesAlgebra[F]
+) {
 
-  private val ratesService: RatesService[F] = RatesServices.dummy[F]
-
-  private val ratesProgram: RatesProgram[F] = RatesProgram[F](ratesService)
+  private val ratesProgram: GetRateAlgebra[F] = GetRateProgram[F](ratesCache, config.rates.maxAge)
 
   private val ratesHttpRoutes: HttpRoutes[F] = new RatesHttpRoutes[F](ratesProgram).routes
 
@@ -33,5 +42,33 @@ class Module[F[_]: Concurrent: Timer](config: ApplicationConfig) {
   private val http: HttpRoutes[F] = ratesHttpRoutes
 
   val httpApp: HttpApp[F] = appMiddleware(routesMiddleware(http).orNotFound)
+
+  def refreshForever: F[Nothing] = refreshRates.refreshForever
+
+}
+
+object Module {
+
+  def make[F[_]: Async](config: ApplicationConfig): Resource[F, Module[F]] = {
+    implicit val logger: Logger[F] = Slf4jLogger.getLoggerFromName[F]("forex.rates.refresh")
+
+    val httpClient = BlazeClientBuilder[F]
+      .withConnectTimeout(config.rates.requestTimeout)
+      .withRequestTimeout(config.rates.requestTimeout)
+      .withRetries(0)
+      .resource
+
+    for {
+      client <- httpClient
+      ratesCache <- Resource.eval(services.rates.Interpreters.emptyInMemory[F])
+      pairs <- Resource.eval(pairsToRefresh[F])
+      oneFrame = services.oneframe.Interpreters.live(client, config.oneFrame, config.rates.requestTimeout)
+      refreshRates <- Resource.eval(RefreshRatesProgram.make[F](oneFrame, ratesCache, pairs, config.rates))
+      _ <- Resource.eval(refreshRates.refresh)
+    } yield new Module[F](config, ratesCache, refreshRates)
+  }
+
+  private def pairsToRefresh[F[_]: ApplicativeThrow]: F[NonEmptyList[Rate.Pair]] =
+    NonEmptyList.fromList(Rate.Pair.all).liftTo[F](new IllegalStateException("no currency pairs to refresh"))
 
 }

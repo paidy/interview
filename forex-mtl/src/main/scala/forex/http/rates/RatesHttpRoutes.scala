@@ -64,7 +64,7 @@ class RatesHttpRoutes[F[_]: Monad](rates: GetRateAlgebra[F]) extends Http4sDsl[F
 
   private def programErrorMessage(error: Error): String =
     error match {
-      case Error.RateNotAvailableYet => "Rates are not available yet, please try again shortly"
+      case Error.RateNotAvailableYet => "Rates are not available yet, please try again later"
       case Error.StaleRate(age)      => s"The latest rate is too old (${age.toSeconds} seconds), please try again later"
     }
 

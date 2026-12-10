@@ -59,8 +59,6 @@ object Module {
       oneFrame     = services.oneframe.Interpreters.live(client, config.oneFrame)
       refreshRates <- Resource.eval(RefreshRatesProgram.make[F](oneFrame, ratesCache, pairs, config.rates))
       _            <- Resource.eval(refreshRates.refresh)
-      cached       <- Resource.eval(ratesCache.get(pairs.head))
-      _            <- Resource.eval(Logger[F].info(s"First refresh done, rates cached: ${cached.isDefined}"))
     } yield new Module[F](config, ratesCache, refreshRates)
   }
 

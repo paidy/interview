@@ -65,6 +65,19 @@ class RefreshRatesProgramSpec extends AnyFunSuite with Matchers with GivenWhenTh
     outcome.isCanceled shouldBe true
   }
 
+  test("a refresh that fails after an earlier success keeps the earlier rates") {
+    Given("One-Frame answers with rates at the first tick, then fails the second tick's call and its retry")
+    When("the program refreshes forever for two intervals and one minute")
+    val (_, calls, stored) =
+      run(ratesConfig(), ok, failed, failed)(refreshForeverFor(2 * interval + 1.minute))
+
+    Then("One-Frame was called at the first tick, then at the second tick and once more a retry delay later")
+    calls shouldBe Vector(interval, 2 * interval, 2 * interval + retryDelay)
+
+    And("the rates for USD/JPY and EUR/GBP from the first tick are still stored")
+    stored shouldBe bothRatesStored
+  }
+
   test("refreshForever skips ticks missed during an overrun and resumes at the next future tick") {
     Given("One-Frame takes two intervals and 17 seconds to answer the first tick's call")
     When("the program refreshes forever for four intervals and one minute")

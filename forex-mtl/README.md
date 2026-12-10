@@ -25,6 +25,8 @@ cannot be provided.
 
 - Errors come back as HTTP 200 with `{"error": ...}`, so failure is detected
   from the body.
-- Same-currency pairs are dropped silently, so the client checks that every
-  requested pair is present.
+- A pair it has no rate for (such as USDUSD) is omitted silently, so the client
+  checks that every requested pair is present.
 - `time_stamp` is the current time on every call.
+- Past the quota it answers `{"error": "Quota reached"}`. A batch of pairs
+  counts as one call. Rejected calls (invalid pair, bad token) did not count.

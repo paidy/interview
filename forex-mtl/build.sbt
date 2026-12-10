@@ -68,10 +68,9 @@ libraryDependencies ++= Seq(
   Libraries.pureConfig,
   Libraries.log4cats,
   Libraries.logback,
-  Libraries.scalaTest               % Test,
-  Libraries.scalaCheck              % Test,
-  Libraries.catsScalaCheck          % Test,
-  Libraries.scalaTestPlusScalaCheck % Test,
-  Libraries.log4catsNoOp            % Test,
-  Libraries.catsEffectTestkit       % Test
+  Libraries.scalaTest         % Test,
+  Libraries.scalaCheck        % Test,
+  Libraries.catsScalaCheck    % Test,
+  Libraries.log4catsNoOp      % Test,
+  Libraries.catsEffectTestkit % Test
 )

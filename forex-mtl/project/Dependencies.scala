@@ -13,12 +13,11 @@ object Dependencies {
     val enumeratum  = "1.7.5"
     val log4cats    = "2.6.0"
 
-    val kindProjector           = "0.13.2"
-    val logback                 = "1.2.3"
-    val scalaCheck              = "1.15.3"
-    val scalaTest               = "3.2.7"
-    val catsScalaCheck          = "0.3.2"
-    val scalaTestPlusScalaCheck = "3.2.7.0"
+    val kindProjector  = "0.13.2"
+    val logback        = "1.2.3"
+    val scalaCheck     = "1.15.3"
+    val scalaTest      = "3.2.7"
+    val catsScalaCheck = "0.3.2"
   }
 
   object Libraries {
@@ -49,12 +48,11 @@ object Dependencies {
     lazy val logback = "ch.qos.logback" % "logback-classic" % Versions.logback
 
     // Test
-    lazy val scalaTest               = "org.scalatest"     %% "scalatest"           % Versions.scalaTest
-    lazy val scalaCheck              = "org.scalacheck"    %% "scalacheck"          % Versions.scalaCheck
-    lazy val catsScalaCheck          = "io.chrisdavenport" %% "cats-scalacheck"     % Versions.catsScalaCheck
-    lazy val scalaTestPlusScalaCheck = "org.scalatestplus" %% "scalacheck-1-15"     % Versions.scalaTestPlusScalaCheck
-    lazy val log4catsNoOp            = "org.typelevel"     %% "log4cats-noop"       % Versions.log4cats
-    lazy val catsEffectTestkit       = "org.typelevel"     %% "cats-effect-testkit" % Versions.catsEffect
+    lazy val scalaTest         = "org.scalatest"     %% "scalatest"           % Versions.scalaTest
+    lazy val scalaCheck        = "org.scalacheck"    %% "scalacheck"          % Versions.scalaCheck
+    lazy val catsScalaCheck    = "io.chrisdavenport" %% "cats-scalacheck"     % Versions.catsScalaCheck
+    lazy val log4catsNoOp      = "org.typelevel"     %% "log4cats-noop"       % Versions.log4cats
+    lazy val catsEffectTestkit = "org.typelevel"     %% "cats-effect-testkit" % Versions.catsEffect
   }
 
 }

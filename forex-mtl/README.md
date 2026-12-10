@@ -2,6 +2,49 @@
 
 A local proxy for exchange rates, backed by One-Frame. See [Forex.md](../Forex.md).
 
+## Running
+
+Built and tested with JDK 11.
+
+```
+docker run -p 8081:8080 paidyinc/one-frame   # One-Frame on 8081
+sbt run                                      # the proxy on 8080
+curl 'localhost:8080/rates?from=USD&to=JPY'
+sbt test
+```
+
+Settings are in `src/main/resources/application.conf`. The One-Frame token can
+be overridden with the `ONE_FRAME_TOKEN` environment variable.
+
+## How it works
+
+A background refresh fetches all 72 pairs from One-Frame in one call and
+stores them in memory. Requests are answered from memory, so their number does
+not affect the One-Frame quota.
+
+| Setting (`app.rates`) | Default | Meaning |
+|---|---|---|
+| `max-age` | 5 minutes | older rates are not served |
+| `refresh-interval` | 4 minutes | time between refreshes, at a fixed rate |
+| `request-timeout` | 10 seconds | for one One-Frame call |
+| `max-retries` | 1 | retries of a failed refresh |
+| `retry-delay` | 30 seconds | wait before a retry |
+| `daily-quota` | 1000 | One-Frame calls allowed per day |
+
+The configuration does not load unless these hold, where a failed refresh
+takes at most `window = (max-retries + 1) * request-timeout + max-retries *
+retry-delay`, 50 seconds by default:
+
+- `window < refresh-interval`: retries finish before the next refresh.
+- `refresh-interval + window < max-age`: a retry still lands before the cached
+  rates turn stale (4:50 < 5:00).
+- `(refreshes per day + 1) * (max-retries + 1) <= daily-quota`: at most
+  361 * 2 = 722 calls a day, assuming every call counts, failed ones included.
+
+If a refresh and its retry both fail, the cached rates turn stale and the
+service answers 503 until the next refresh succeeds. The defaults are a
+starting point; the right values are best found by observing the real service.
+
 ## API
 
 `GET /rates?from=USD&to=JPY`
@@ -51,3 +94,11 @@ simple.
   covers up to 18 currencies (306 pairs). The nine supported need 72.
 - Past the quota it answers `{"error": "Quota reached"}`. A batch of pairs
   counts as one call. Rejected calls (invalid pair, bad token) did not count.
+
+## Future work
+
+- A shared cache and a single refresher, so that several instances can use one
+  token. Today each instance refreshes by itself; two could exceed the quota.
+- One overall timeout for a One-Frame call.
+- Splitting the fetch into several requests beyond 18 currencies.
+- Allowing for a difference between our clock and One-Frame's.

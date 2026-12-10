@@ -28,9 +28,11 @@ refresh needs its retry, whatever the number of requests.
 
 ## Decisions
 
-- **All pairs on a schedule, not a pair on demand.** One call returns every
-  pair, so the cost is fixed. On demand, 72 pairs in 288 five-minute windows
-  could need 20,736 calls a day.
+- **All pairs on a schedule, not fetched during a request.** Fetching on a
+  cache miss makes a caller wait for One-Frame, needs concurrent misses to
+  share one in-flight fetch, and during an outage repeats failed fetches at
+  the rate of requests. A schedule keeps the cost fixed, and should be easier
+  to evolve: the refresher can become a separate worker.
 - **Freshness by One-Frame's `time_stamp`, not by cache age.** The timestamp
   says when the rate was produced, which is what the 5-minute rule is about.
 - **All rates or none, not a partial update.** One missing or unreadable

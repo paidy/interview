@@ -5,7 +5,7 @@ import java.time.OffsetDateTime
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import forex.domain.{ Price, Rate, Timestamp }
-import forex.programs.RatesProgram
+import forex.programs.rates.GetRateAlgebra
 import forex.programs.rates.Protocol.GetRatesRequest
 import forex.programs.rates.errors.Error
 import io.circe.Json
@@ -16,7 +16,7 @@ import org.scalatest.matchers.should.Matchers
 
 trait RatesHttpRoutesFixture { this: Matchers =>
 
-  protected val echoProgram = new RatesProgram[IO] {
+  protected val echoProgram = new GetRateAlgebra[IO] {
     override def get(request: GetRatesRequest): IO[Either[Error, Rate]] =
       IO.pure(
         Right(
@@ -29,17 +29,17 @@ trait RatesHttpRoutesFixture { this: Matchers =>
       )
   }
 
-  protected def failingProgram(error: Error): RatesProgram[IO] = new RatesProgram[IO] {
+  protected def failingProgram(error: Error): GetRateAlgebra[IO] = new GetRateAlgebra[IO] {
     override def get(request: GetRatesRequest): IO[Either[Error, Rate]] =
       IO.pure(Left(error))
   }
 
-  protected val unreachableProgram = new RatesProgram[IO] {
+  protected val unreachableProgram = new GetRateAlgebra[IO] {
     override def get(request: GetRatesRequest): IO[Either[Error, Rate]] =
       IO.raiseError(new IllegalStateException("the program must not be called"))
   }
 
-  protected def getResponse(program: RatesProgram[IO], uri: Uri): Response[IO] =
+  protected def getResponse(program: GetRateAlgebra[IO], uri: Uri): Response[IO] =
     new RatesHttpRoutes[IO](program).routes.orNotFound.run(Request[IO](Method.GET, uri)).unsafeRunSync()
 
   protected def errorMessage(response: Response[IO]): String = {

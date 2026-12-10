@@ -11,8 +11,9 @@ import cats.effect.unsafe.implicits.global
 import cats.syntax.traverse._
 import forex.config.RatesConfig
 import forex.domain.{ Price, Rate, SamplePairs, Timestamp }
-import forex.services.{ OneFrameService, RatesServices }
+import forex.services.oneframe.OneFrameAlgebra
 import forex.services.oneframe.errors.Error
+import forex.services.rates.Interpreters
 import org.scalatest.Assertions
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.noop.NoOpLogger
@@ -50,7 +51,7 @@ trait RefreshRatesProgramFixture extends SamplePairs { this: Assertions =>
       startedAt: FiniteDuration,
       script: Ref[IO, List[Answer]],
       calledAt: Ref[IO, Vector[FiniteDuration]]
-  ) extends OneFrameService[IO] {
+  ) extends OneFrameAlgebra[IO] {
 
     def calls: IO[Vector[FiniteDuration]] = calledAt.get
 
@@ -77,7 +78,7 @@ trait RefreshRatesProgramFixture extends SamplePairs { this: Assertions =>
           answers   <- Ref.of[IO, List[Answer]](script.toList)
           calledAt  <- Ref.of[IO, Vector[FiniteDuration]](Vector.empty)
           oneFrame  = new ScriptedOneFrame(startedAt, answers, calledAt)
-          cache     <- RatesServices.emptyInMemory[IO]
+          cache     <- Interpreters.emptyInMemory[IO]
           program   <- RefreshRatesProgram.make[IO](oneFrame, cache, NonEmptyList.of(usdJpy, eurGbp), config)
           result    <- use(program)
           calls     <- oneFrame.calls

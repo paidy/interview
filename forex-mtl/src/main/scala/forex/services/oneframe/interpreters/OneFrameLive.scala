@@ -9,7 +9,7 @@ import cats.syntax.functor._
 import cats.syntax.show._
 import forex.config.OneFrameConfig
 import forex.domain.Rate
-import forex.services.oneframe.Algebra
+import forex.services.oneframe.OneFrameAlgebra
 import forex.services.oneframe.Protocol._
 import forex.services.oneframe.errors._
 import io.circe.{ CursorOp, Decoder, Json }
@@ -17,7 +17,7 @@ import org.http4s.{ Method, Request, Response, Status, Uri }
 import org.http4s.circe._
 import org.http4s.client.Client
 
-class OneFrameLive[F[_]: Concurrent](client: Client[F], config: OneFrameConfig) extends Algebra[F] {
+class OneFrameLive[F[_]: Concurrent](client: Client[F], config: OneFrameConfig) extends OneFrameAlgebra[F] {
 
   private val ratesUri: Uri = config.uri / "rates"
 

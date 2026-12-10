@@ -7,8 +7,8 @@ import cats.syntax.option._
 import forex.config.ApplicationConfig
 import forex.domain.Rate
 import forex.http.rates.RatesHttpRoutes
-import forex.services._
-import forex.programs._
+import forex.programs.rates.{ GetRateAlgebra, GetRateProgram, RefreshRatesAlgebra, RefreshRatesProgram }
+import forex.services.rates.RatesCacheAlgebra
 import org.http4s._
 import org.http4s.blaze.client.BlazeClientBuilder
 import org.http4s.implicits._
@@ -18,11 +18,11 @@ import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 class Module[F[_]: Temporal](
     config: ApplicationConfig,
-    ratesService: RatesService[F],
-    val refreshRates: RefreshRatesProgram[F]
+    ratesCache: RatesCacheAlgebra[F],
+    val refreshRates: RefreshRatesAlgebra[F]
 ) {
 
-  private val ratesProgram: RatesProgram[F] = RatesProgram[F](ratesService, config.rates.maxAge)
+  private val ratesProgram: GetRateAlgebra[F] = GetRateProgram[F](ratesCache, config.rates.maxAge)
 
   private val ratesHttpRoutes: HttpRoutes[F] = new RatesHttpRoutes[F](ratesProgram).routes
 
@@ -52,14 +52,14 @@ object Module {
 
     for {
       client       <- BlazeClientBuilder[F].withRequestTimeout(config.rates.requestTimeout).withRetries(0).resource
-      ratesService <- Resource.eval(RatesServices.emptyInMemory[F])
+      ratesCache   <- Resource.eval(services.rates.Interpreters.emptyInMemory[F])
       pairs        <- Resource.eval(pairsToRefresh[F])
-      oneFrame     = OneFrameServices.live(client, config.oneFrame)
-      refreshRates <- Resource.eval(RefreshRatesProgram.make[F](oneFrame, ratesService, pairs, config.rates))
+      oneFrame     = services.oneframe.Interpreters.live(client, config.oneFrame)
+      refreshRates <- Resource.eval(RefreshRatesProgram.make[F](oneFrame, ratesCache, pairs, config.rates))
       _            <- Resource.eval(refreshRates.refresh)
-      cached       <- Resource.eval(ratesService.get(pairs.head))
+      cached       <- Resource.eval(ratesCache.get(pairs.head))
       _            <- Resource.eval(Logger[F].info(s"First refresh done, rates cached: ${cached.isDefined}"))
-    } yield new Module[F](config, ratesService, refreshRates)
+    } yield new Module[F](config, ratesCache, refreshRates)
   }
 
   private def pairsToRefresh[F[_]: ApplicativeThrow]: F[NonEmptyList[Rate.Pair]] =

@@ -8,13 +8,14 @@ import cats.syntax.flatMap._
 import cats.syntax.functor._
 import forex.config.RatesConfig
 import forex.domain.Rate
-import forex.services.{ OneFrameService, RatesService }
+import forex.services.oneframe.OneFrameAlgebra
 import forex.services.oneframe.errors.Error
+import forex.services.rates.RatesCacheAlgebra
 import org.typelevel.log4cats.Logger
 
 class RefreshRatesProgram[F[_]: Temporal: Logger](
-    oneFrameService: OneFrameService[F],
-    ratesService: RatesService[F],
+    oneFrameService: OneFrameAlgebra[F],
+    ratesCache: RatesCacheAlgebra[F],
     pairs: NonEmptyList[Rate.Pair],
     config: RatesConfig,
     startedAt: FiniteDuration
@@ -38,7 +39,7 @@ class RefreshRatesProgram[F[_]: Temporal: Logger](
 
   private def attempt(retriesLeft: Int): F[Unit] =
     oneFrameService.get(pairs).flatMap {
-      case Right(rates)                   => ratesService.put(rates)
+      case Right(rates)                   => ratesCache.put(rates)
       case Left(error) if retriesLeft > 0 =>
         logRetry(error) >> Temporal[F].sleep(config.retryDelay) >> attempt(retriesLeft - 1)
       case Left(error)                    => logGiveUp(error)
@@ -63,13 +64,13 @@ class RefreshRatesProgram[F[_]: Temporal: Logger](
 object RefreshRatesProgram {
 
   def make[F[_]: Temporal: Logger](
-      oneFrameService: OneFrameService[F],
-      ratesService: RatesService[F],
+      oneFrameService: OneFrameAlgebra[F],
+      ratesCache: RatesCacheAlgebra[F],
       pairs: NonEmptyList[Rate.Pair],
       config: RatesConfig
   ): F[RefreshRatesAlgebra[F]] =
     Temporal[F].monotonic.map { startedAt =>
-      new RefreshRatesProgram[F](oneFrameService, ratesService, pairs, config, startedAt)
+      new RefreshRatesProgram[F](oneFrameService, ratesCache, pairs, config, startedAt)
     }
 
 }

@@ -2,7 +2,7 @@ package forex
 
 import cats.effect._
 import forex.config._
-import forex.programs.RefreshRatesProgram
+import forex.programs.rates.RefreshRatesAlgebra
 import org.http4s.blaze.server.BlazeServerBuilder
 
 object Main extends IOApp {
@@ -14,7 +14,7 @@ object Main extends IOApp {
 
 class Application[F[_]: Async] {
 
-  def resource: Resource[F, RefreshRatesProgram[F]] =
+  def resource: Resource[F, RefreshRatesAlgebra[F]] =
     for {
       config <- Resource.eval(Config.load[F]("app"))
       module <- Module.make[F](config)

@@ -6,6 +6,6 @@ import forex.domain.Rate
 import interpreters._
 
 object Interpreters {
-  def emptyInMemory[F[_]: Sync]: F[Algebra[F]] =
+  def emptyInMemory[F[_]: Sync]: F[RatesCacheAlgebra[F]] =
     Ref.of[F, Map[Rate.Pair, Rate]](Map.empty).map(ref => new InMemory[F](ref))
 }

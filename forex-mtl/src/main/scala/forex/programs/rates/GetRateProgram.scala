@@ -7,15 +7,15 @@ import cats.effect.Clock
 import cats.syntax.apply._
 import errors._
 import forex.domain._
-import forex.services.RatesService
+import forex.services.rates.RatesCacheAlgebra
 
 class GetRateProgram[F[_]: Apply: Clock](
-    ratesService: RatesService[F],
+    ratesCache: RatesCacheAlgebra[F],
     maxAge: FiniteDuration
-) extends Algebra[F] {
+) extends GetRateAlgebra[F] {
 
   override def get(request: Protocol.GetRatesRequest): F[Error Either Rate] =
-    (ratesService.get(request.pair), Clock[F].realTime).mapN(freshRate)
+    (ratesCache.get(request.pair), Clock[F].realTime).mapN(freshRate)
 
   private def freshRate(cached: Option[Rate], now: FiniteDuration): Error Either Rate =
     cached match {
@@ -30,8 +30,8 @@ class GetRateProgram[F[_]: Apply: Clock](
 object GetRateProgram {
 
   def apply[F[_]: Apply: Clock](
-      ratesService: RatesService[F],
+      ratesCache: RatesCacheAlgebra[F],
       maxAge: FiniteDuration
-  ): Algebra[F] = new GetRateProgram[F](ratesService, maxAge)
+  ): GetRateAlgebra[F] = new GetRateProgram[F](ratesCache, maxAge)
 
 }

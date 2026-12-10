@@ -5,9 +5,9 @@ import cats.data.NonEmptyList
 import cats.effect.Ref
 import cats.syntax.functor._
 import forex.domain.Rate
-import forex.services.rates.Algebra
+import forex.services.rates.RatesCacheAlgebra
 
-class InMemory[F[_]: Functor](ref: Ref[F, Map[Rate.Pair, Rate]]) extends Algebra[F] {
+class InMemory[F[_]: Functor](ref: Ref[F, Map[Rate.Pair, Rate]]) extends RatesCacheAlgebra[F] {
 
   override def get(pair: Rate.Pair): F[Option[Rate]] =
     ref.get.map(_.get(pair))

@@ -9,14 +9,14 @@ import cats.syntax.flatMap._
 import cats.syntax.show._
 import cats.syntax.validated._
 import forex.domain.{ Currency, Rate }
-import forex.programs.RatesProgram
+import forex.programs.rates.GetRateAlgebra
 import forex.programs.rates.errors.Error
 import forex.programs.rates.Protocol.GetRatesRequest
 import org.http4s.{ HttpRoutes, ParseFailure }
 import org.http4s.dsl.Http4sDsl
 import org.http4s.server.Router
 
-class RatesHttpRoutes[F[_]: Monad](rates: RatesProgram[F]) extends Http4sDsl[F] {
+class RatesHttpRoutes[F[_]: Monad](rates: GetRateAlgebra[F]) extends Http4sDsl[F] {
 
   import Converters._, QueryParams._, Protocol._
 

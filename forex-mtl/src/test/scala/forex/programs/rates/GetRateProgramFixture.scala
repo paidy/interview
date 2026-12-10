@@ -12,7 +12,7 @@ import cats.effect.unsafe.implicits.global
 import forex.domain.{ Price, Rate, SamplePairs, Timestamp }
 import forex.programs.rates.Protocol.GetRatesRequest
 import forex.programs.rates.errors.Error
-import forex.services.RatesService
+import forex.services.rates.RatesCacheAlgebra
 
 trait GetRateProgramFixture extends SamplePairs {
 
@@ -29,17 +29,17 @@ trait GetRateProgramFixture extends SamplePairs {
   protected def rateFor(pair: Rate.Pair, age: FiniteDuration): Rate =
     Rate(pair, Price(BigDecimal("0.85")), Timestamp(now.minusMillis(age.toMillis).atOffset(ZoneOffset.UTC)))
 
-  protected def serviceWithRatesAged(age: FiniteDuration): RatesService[IO] = new RatesService[IO] {
+  protected def serviceWithRatesAged(age: FiniteDuration): RatesCacheAlgebra[IO] = new RatesCacheAlgebra[IO] {
     override def get(pair: Rate.Pair): IO[Option[Rate]]   = IO.pure(Some(rateFor(pair, age)))
     override def put(rates: NonEmptyList[Rate]): IO[Unit] = IO.unit
   }
 
-  protected val emptyService = new RatesService[IO] {
+  protected val emptyService = new RatesCacheAlgebra[IO] {
     override def get(pair: Rate.Pair): IO[Option[Rate]]   = IO.pure(None)
     override def put(rates: NonEmptyList[Rate]): IO[Unit] = IO.unit
   }
 
-  protected def getEurGbp(service: RatesService[IO]): Either[Error, Rate] =
+  protected def getEurGbp(service: RatesCacheAlgebra[IO]): Either[Error, Rate] =
     GetRateProgram[IO](service, maxAge).get(GetRatesRequest(eurGbp)).unsafeRunSync()
 
 }

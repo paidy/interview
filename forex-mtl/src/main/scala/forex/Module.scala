@@ -52,8 +52,14 @@ object Module {
   def make[F[_]: Async](config: ApplicationConfig): Resource[F, Module[F]] = {
     implicit val logger: Logger[F] = Slf4jLogger.getLoggerFromName[F]("forex.rates.refresh")
 
+    val httpClient = BlazeClientBuilder[F]
+      .withConnectTimeout(config.rates.requestTimeout)
+      .withRequestTimeout(config.rates.requestTimeout)
+      .withRetries(0)
+      .resource
+
     for {
-      client       <- BlazeClientBuilder[F].withRequestTimeout(config.rates.requestTimeout).withRetries(0).resource
+      client       <- httpClient
       ratesCache   <- Resource.eval(services.rates.Interpreters.emptyInMemory[F])
       pairs        <- Resource.eval(pairsToRefresh[F])
       oneFrame     = services.oneframe.Interpreters.live(client, config.oneFrame, config.rates.requestTimeout)

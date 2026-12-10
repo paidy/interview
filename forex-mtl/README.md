@@ -11,6 +11,7 @@ Tested with JDK 11; the scaffold's sbt 1.8.0 does not start on JDK 27.
 docker run -p 8081:8080 paidyinc/one-frame   # One-Frame on 8081
 sbt run                                      # the proxy on 8080
 curl 'localhost:8080/rates?from=USD&to=JPY'
+sbt test
 ```
 
 `ONE_FRAME_TOKEN` overrides the token from `application.conf`.

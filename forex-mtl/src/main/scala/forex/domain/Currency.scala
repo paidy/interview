@@ -16,7 +16,7 @@ object Currency extends Enum[Currency] {
   case object SGD extends Currency
   case object USD extends Currency
 
-  val values = findValues
+  val values: IndexedSeq[Currency] = findValues
 
   implicit val show: Show[Currency] = Show.show(_.entryName)
 

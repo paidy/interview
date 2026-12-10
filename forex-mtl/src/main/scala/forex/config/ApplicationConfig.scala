@@ -6,7 +6,8 @@ import org.http4s.Uri
 
 case class ApplicationConfig(
     http: HttpConfig,
-    oneFrame: OneFrameConfig
+    oneFrame: OneFrameConfig,
+    rates: RatesConfig
 )
 
 case class HttpConfig(
@@ -19,4 +20,8 @@ case class OneFrameConfig(
     uri: Uri,
     token: String,
     timeout: FiniteDuration
+)
+
+case class RatesConfig(
+    maxAge: FiniteDuration
 )

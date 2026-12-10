@@ -1,8 +1,12 @@
 package forex.services.rates
 
-import cats.Applicative
+import cats.effect.Sync
+import cats.effect.concurrent.Ref
+import cats.syntax.functor._
+import forex.domain.Rate
 import interpreters._
 
 object Interpreters {
-  def dummy[F[_]: Applicative]: Algebra[F] = new OneFrameDummy[F]()
+  def emptyInMemory[F[_]: Sync]: F[Algebra[F]] =
+    Ref.of[F, Map[Rate.Pair, Rate]](Map.empty).map(ref => new InMemory[F](ref))
 }

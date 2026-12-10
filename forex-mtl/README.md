@@ -20,6 +20,8 @@ cannot be provided.
 - A rate from a currency to itself is a 400. One-Frame has no such rate.
 - A repeated query parameter uses its first value.
 - A 503 does not expose details of the upstream failure.
+- Freshness is judged by One-Frame's `time_stamp`, not by when we fetched the
+  rate.
 
 ## One-Frame, as observed
 

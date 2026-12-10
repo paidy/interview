@@ -1,15 +1,13 @@
 package forex.programs.rates
 
-import forex.services.rates.errors.{ Error => RatesServiceError }
+import scala.concurrent.duration.FiniteDuration
 
 object errors {
 
   sealed trait Error
   object Error {
-    final case class RateLookupFailed(msg: String) extends Error
+    case object RateNotAvailableYet extends Error
+    final case class StaleRate(age: FiniteDuration) extends Error
   }
 
-  def toProgramError(error: RatesServiceError): Error = error match {
-    case RatesServiceError.OneFrameLookupFailed(msg) => Error.RateLookupFailed(msg)
-  }
 }

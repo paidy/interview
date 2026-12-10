@@ -2,6 +2,8 @@ package forex.http.rates
 
 import java.time.OffsetDateTime
 
+import scala.concurrent.duration._
+
 import cats.effect.IO
 import forex.domain.{ Price, Rate, Timestamp }
 import forex.programs.RatesProgram
@@ -189,9 +191,9 @@ class RatesHttpRoutesSpec extends AnyFunSuite with Matchers with GivenWhenThen {
     message should include("USD")
   }
 
-  test("a rate lookup failure from the program returns 503") {
-    Given("a program whose rate lookup fails")
-    val program = failingProgram(Error.RateLookupFailed("one-frame is down"))
+  test("no rate available yet returns 503 saying so") {
+    Given("a program that has no rate yet")
+    val program = failingProgram(Error.RateNotAvailableYet)
 
     When("a rate is requested for USD to JPY")
     val response = get(program, uri"/rates?from=USD&to=JPY")
@@ -199,8 +201,24 @@ class RatesHttpRoutesSpec extends AnyFunSuite with Matchers with GivenWhenThen {
     Then("the response is 503 Service Unavailable")
     response.status shouldBe Status.ServiceUnavailable
 
-    And("the error does not expose the internal failure message")
-    errorMessage(response) should not include "one-frame is down"
+    And("the error says rates are not available yet")
+    errorMessage(response) should include("not available yet")
+  }
+
+  test("a stale rate returns 503 with its age in seconds") {
+    Given("a program whose latest rate is 437 seconds old")
+    val program = failingProgram(Error.StaleRate(437.seconds))
+
+    When("a rate is requested for USD to JPY")
+    val response = get(program, uri"/rates?from=USD&to=JPY")
+
+    Then("the response is 503 Service Unavailable")
+    response.status shouldBe Status.ServiceUnavailable
+
+    And("the error says the rate is too old and gives its age in seconds")
+    val message = errorMessage(response)
+    message should include("too old")
+    message should include("437 seconds")
   }
 
 }

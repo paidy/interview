@@ -64,7 +64,8 @@ class RatesHttpRoutes[F[_]: Defer: Monad](rates: RatesProgram[F]) extends Http4s
 
   private def programErrorMessage(error: Error): String =
     error match {
-      case Error.RateLookupFailed(_) => "The rate could not be looked up, please try again later"
+      case Error.RateNotAvailableYet => "Rates are not available yet, please try again shortly"
+      case Error.StaleRate(age)      => s"The latest rate is too old (${age.toSeconds} seconds), please try again later"
     }
 
   val routes: HttpRoutes[F] = Router(

@@ -77,7 +77,7 @@ once the rates are 5 minutes old, until the next refresh, about a minute.
 Other values load too. A 4-minute interval with a 30-second delay uses at
 most 722 calls but makes that 503 last about three minutes. A 2-minute
 interval with no retries uses at most 721 and survives one failed refresh
-without a 503, but spends them every day.
+without a 503, but uses all 721 every day, not only when refreshes fail.
 
 ## API
 

@@ -2,26 +2,26 @@ package forex
 
 import cats.effect._
 import forex.config._
-import fs2.Stream
+import forex.programs.RefreshRatesProgram
 import org.http4s.blaze.server.BlazeServerBuilder
 
 object Main extends IOApp {
 
   override def run(args: List[String]): IO[ExitCode] =
-    new Application[IO].stream.compile.drain.as(ExitCode.Success)
+    new Application[IO].resource.use(_.refreshForever)
 
 }
 
 class Application[F[_]: Async] {
 
-  def stream: Stream[F, Unit] =
+  def resource: Resource[F, RefreshRatesProgram[F]] =
     for {
-      config <- Config.stream("app")
-      module <- Stream.eval(Module.make[F](config))
+      config <- Resource.eval(Config.load[F]("app"))
+      module <- Module.make[F](config)
       _ <- BlazeServerBuilder[F]
             .bindHttp(config.http.port, config.http.host)
             .withHttpApp(module.httpApp)
-            .serve
-    } yield ()
+            .resource
+    } yield module.refreshRates
 
 }

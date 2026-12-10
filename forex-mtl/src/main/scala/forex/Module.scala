@@ -1,16 +1,26 @@
 package forex
 
-import cats.effect.{ Async, Temporal }
-import cats.syntax.functor._
+import cats.ApplicativeThrow
+import cats.data.NonEmptyList
+import cats.effect.{ Async, Resource, Temporal }
+import cats.syntax.option._
 import forex.config.ApplicationConfig
+import forex.domain.Rate
 import forex.http.rates.RatesHttpRoutes
 import forex.services._
 import forex.programs._
 import org.http4s._
+import org.http4s.blaze.client.BlazeClientBuilder
 import org.http4s.implicits._
 import org.http4s.server.middleware.{ AutoSlash, Timeout }
+import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.slf4j.Slf4jLogger
 
-class Module[F[_]: Temporal](config: ApplicationConfig, ratesService: RatesService[F]) {
+class Module[F[_]: Temporal](
+    config: ApplicationConfig,
+    ratesService: RatesService[F],
+    val refreshRates: RefreshRatesProgram[F]
+) {
 
   private val ratesProgram: RatesProgram[F] = RatesProgram[F](ratesService, config.rates.maxAge)
 
@@ -37,7 +47,22 @@ class Module[F[_]: Temporal](config: ApplicationConfig, ratesService: RatesServi
 
 object Module {
 
-  def make[F[_]: Async](config: ApplicationConfig): F[Module[F]] =
-    RatesServices.emptyInMemory[F].map(ratesService => new Module[F](config, ratesService))
+  def make[F[_]: Async](config: ApplicationConfig): Resource[F, Module[F]] = {
+    implicit val logger: Logger[F] = Slf4jLogger.getLoggerFromName[F]("forex.rates.refresh")
+
+    for {
+      client       <- BlazeClientBuilder[F].withRequestTimeout(config.rates.requestTimeout).withRetries(0).resource
+      ratesService <- Resource.eval(RatesServices.emptyInMemory[F])
+      pairs        <- Resource.eval(pairsToRefresh[F])
+      oneFrame     = OneFrameServices.live(client, config.oneFrame)
+      refreshRates <- Resource.eval(RefreshRatesProgram.make[F](oneFrame, ratesService, pairs, config.rates))
+      _            <- Resource.eval(refreshRates.refresh)
+      cached       <- Resource.eval(ratesService.get(pairs.head))
+      _            <- Resource.eval(Logger[F].info(s"First refresh done, rates cached: ${cached.isDefined}"))
+    } yield new Module[F](config, ratesService, refreshRates)
+  }
+
+  private def pairsToRefresh[F[_]: ApplicativeThrow]: F[NonEmptyList[Rate.Pair]] =
+    NonEmptyList.fromList(Rate.Pair.all).liftTo[F](new IllegalStateException("no currency pairs to refresh"))
 
 }

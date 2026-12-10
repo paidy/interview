@@ -26,6 +26,13 @@ cannot be provided.
   One-Frame clock running behind ours would make rates look stale early.
 - All pairs are fetched in one One-Frame request. Beyond 18 currencies the
   fetch would have to be split, with each request counting against the quota.
+- A One-Frame call is assumed to finish within `request-timeout`. The HTTP
+  client applies that timeout to waiting for the response and again to reading
+  the body, and connecting has its own 10-second limit, so a call that is slow
+  at every stage can take longer.
+- The service starts listening only after its first refresh. With One-Frame
+  down that takes until the retries are used up, 30 to 50 seconds by default,
+  and it then answers 503 until a refresh succeeds.
 
 ## Scope
 

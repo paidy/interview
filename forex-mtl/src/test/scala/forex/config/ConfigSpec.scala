@@ -23,7 +23,7 @@ class ConfigSpec extends AnyFunSuite with Matchers with GivenWhenThen {
     RatesConfig.of(maxAge, refreshInterval, requestTimeout, maxRetries, retryDelay, dailyQuota)
 
   test("application.conf loads with the shipped rates settings") {
-    val config = Config.stream[IO]("app").compile.lastOrError.unsafeRunSync()
+    val config = Config.load[IO]("app").unsafeRunSync()
 
     Right(config.rates) shouldBe ratesConfig()
   }

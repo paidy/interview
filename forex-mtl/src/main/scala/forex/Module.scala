@@ -56,7 +56,7 @@ object Module {
       client       <- BlazeClientBuilder[F].withRequestTimeout(config.rates.requestTimeout).withRetries(0).resource
       ratesCache   <- Resource.eval(services.rates.Interpreters.emptyInMemory[F])
       pairs        <- Resource.eval(pairsToRefresh[F])
-      oneFrame     = services.oneframe.Interpreters.live(client, config.oneFrame)
+      oneFrame     = services.oneframe.Interpreters.live(client, config.oneFrame, config.rates.requestTimeout)
       refreshRates <- Resource.eval(RefreshRatesProgram.make[F](oneFrame, ratesCache, pairs, config.rates))
       _            <- Resource.eval(refreshRates.refresh)
     } yield new Module[F](config, ratesCache, refreshRates)

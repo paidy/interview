@@ -1,7 +1,10 @@
 package forex.services.oneframe.interpreters
 
+import scala.concurrent.duration.FiniteDuration
+
 import cats.data.NonEmptyList
-import cats.effect.Concurrent
+import cats.effect.Temporal
+import cats.effect.syntax.temporal._
 import cats.syntax.applicative._
 import cats.syntax.applicativeError._
 import cats.syntax.either._
@@ -17,7 +20,11 @@ import org.http4s.{ Method, Request, Response, Status, Uri }
 import org.http4s.circe._
 import org.http4s.client.Client
 
-class OneFrameLive[F[_]: Concurrent](client: Client[F], config: OneFrameConfig) extends OneFrameAlgebra[F] {
+class OneFrameLive[F[_]: Temporal](
+    client: Client[F],
+    config: OneFrameConfig,
+    requestTimeout: FiniteDuration
+) extends OneFrameAlgebra[F] {
 
   private val ratesUri: Uri = config.uri / "rates"
 
@@ -29,6 +36,7 @@ class OneFrameLive[F[_]: Concurrent](client: Client[F], config: OneFrameConfig) 
     client
       .run(request(pairs))
       .use(read(pairs))
+      .timeout(requestTimeout)
       .handleError(e => Error.RequestFailed(e).asLeft[NonEmptyList[Rate]])
 
   private def request(pairs: NonEmptyList[Rate.Pair]): Request[F] =

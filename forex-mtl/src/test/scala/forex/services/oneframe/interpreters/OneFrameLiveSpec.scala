@@ -3,6 +3,8 @@ package forex.services.oneframe.interpreters
 import java.net.ConnectException
 import java.util.concurrent.TimeoutException
 
+import scala.concurrent.duration._
+
 import cats.data.NonEmptyList
 import cats.effect.{ IO, Ref, Resource }
 import cats.effect.unsafe.implicits.global
@@ -140,11 +142,37 @@ class OneFrameLiveSpec extends AnyFunSuite with Matchers with GivenWhenThen with
       val client = Client[IO](_ => Resource.eval(IO.raiseError(exception)))
 
       When("a rate is requested")
-      val result = new OneFrameLive[IO](client, config).get(NonEmptyList.of(usdJpy)).attempt.unsafeRunSync()
+      val result = oneFrame(client).get(NonEmptyList.of(usdJpy)).attempt.unsafeRunSync()
 
       Then("get does not raise and returns a failed request holding the raised exception")
       result shouldBe Right(Left(Error.RequestFailed(exception)))
     }
+  }
+
+  test("a client that never answers returns a failed request with a timeout, exactly the request timeout later") {
+    Given("a client that never answers and a request timeout of 10 seconds")
+    When("a rate is requested")
+    val (result, took) = getRatesTimed(clientNeverAnswering, NonEmptyList.of(usdJpy))
+
+    Then("get does not raise and returns a failed request holding a timeout")
+    failedRequestCause(result) shouldBe a[TimeoutException]
+
+    And("it returned exactly the request timeout after the call started")
+    took shouldBe requestTimeout
+  }
+
+  test("a response whose body arrives too late is cut at the request timeout") {
+    Given("a client whose headers arrive after 7 seconds and whose body arrives 7 seconds later")
+    val client = clientWithSlowBody(headersAfter = 7.seconds, bodyAfter = 7.seconds)
+
+    When("a rate is requested with a request timeout of 10 seconds")
+    val (result, took) = getRatesTimed(client, NonEmptyList.of(usdJpy))
+
+    Then("get does not raise and returns a failed request holding a timeout")
+    failedRequestCause(result) shouldBe a[TimeoutException]
+
+    And("it returned exactly the request timeout after the call started")
+    took shouldBe requestTimeout
   }
 
   test("a body that fails mid-read returns a failed request and get does not raise") {
@@ -155,7 +183,7 @@ class OneFrameLiveSpec extends AnyFunSuite with Matchers with GivenWhenThen with
     )
 
     When("a rate is requested")
-    val result = new OneFrameLive[IO](client, config).get(NonEmptyList.of(usdJpy)).attempt.unsafeRunSync()
+    val result = oneFrame(client).get(NonEmptyList.of(usdJpy)).attempt.unsafeRunSync()
 
     Then("get does not raise and returns a failed request holding the raised exception")
     result shouldBe Right(Left(Error.RequestFailed(exception)))

@@ -40,7 +40,7 @@ class OneFrameLiveSpec extends AnyFunSuite with Matchers with GivenWhenThen with
   test("the request is one GET to /rates with a pair parameter per pair and the configured token") {
     Given("One-Frame records the request it receives")
     val received = Ref.of[IO, Option[Request[IO]]](None).unsafeRunSync()
-    val client   = Client.fromHttpApp(HttpApp[IO] { request =>
+    val client = Client.fromHttpApp(HttpApp[IO] { request =>
       received.set(Some(request)).as(Response[IO](Status.Ok).withEntity(s"[$usdJpyJson,$eurGbpJson]"))
     })
 
@@ -178,8 +178,10 @@ class OneFrameLiveSpec extends AnyFunSuite with Matchers with GivenWhenThen with
   test("a body that fails mid-read returns a failed request and get does not raise") {
     Given("One-Frame answers 200 with a body stream that fails after the first byte")
     val exception = new RuntimeException("reset")
-    val client    = Client[IO](_ =>
-      Resource.pure(Response[IO](Status.Ok).withBodyStream(Stream.emit('['.toByte) ++ Stream.raiseError[IO](exception)))
+    val client = Client[IO](
+      _ =>
+        Resource
+          .pure(Response[IO](Status.Ok).withBodyStream(Stream.emit('['.toByte) ++ Stream.raiseError[IO](exception)))
     )
 
     When("a rate is requested")

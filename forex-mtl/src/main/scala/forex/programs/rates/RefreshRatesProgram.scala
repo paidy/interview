@@ -39,10 +39,10 @@ class RefreshRatesProgram[F[_]: Temporal: Logger](
 
   private def attempt(retriesLeft: Int): F[Unit] =
     oneFrame.get(pairs).flatMap {
-      case Right(rates)                   => ratesCache.put(rates) >> Logger[F].info("Rates refreshed")
+      case Right(rates) => ratesCache.put(rates) >> Logger[F].info("Rates refreshed")
       case Left(error) if retriesLeft > 0 =>
         logRetry(error) >> Temporal[F].sleep(config.retryDelay) >> attempt(retriesLeft - 1)
-      case Left(error)                    => logGiveUp(error)
+      case Left(error) => logGiveUp(error)
     }
 
   private def logRetry(error: OneFrameError): F[Unit] = {

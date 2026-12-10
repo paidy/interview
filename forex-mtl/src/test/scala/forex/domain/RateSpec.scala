@@ -8,7 +8,7 @@ class RateSpec extends AnyFunSuite with Matchers {
   test("Pair.of returns None exactly when both currencies are the same") {
     for {
       from <- Currency.values
-      to   <- Currency.values
+      to <- Currency.values
     } {
       val pair = Rate.Pair.of(from, to)
 

@@ -11,7 +11,7 @@ import cats.effect.unsafe.implicits.global
 import forex.config.OneFrameConfig
 import forex.domain.{ Rate, SamplePairs, Timestamp }
 import forex.services.oneframe.errors.Error
-import fs2.{ Stream, text }
+import fs2.{ text, Stream }
 import org.http4s.{ HttpApp, Response, Status }
 import org.http4s.client.Client
 import org.http4s.implicits._
@@ -63,9 +63,9 @@ trait OneFrameLiveFixture extends SamplePairs { this: Assertions =>
     TestControl
       .executeEmbed(
         for {
-          start  <- IO.monotonic
+          start <- IO.monotonic
           result <- oneFrame(client).get(pairs).attempt
-          end    <- IO.monotonic
+          end <- IO.monotonic
         } yield (result, end - start)
       )
       .unsafeRunSync()

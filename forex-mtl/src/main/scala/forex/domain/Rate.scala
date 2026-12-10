@@ -20,7 +20,7 @@ object Rate {
     val all: List[Pair] =
       for {
         from <- Currency.values.toList
-        to   <- Currency.values.toList
+        to <- Currency.values.toList
         pair <- of(from, to)
       } yield pair
   }

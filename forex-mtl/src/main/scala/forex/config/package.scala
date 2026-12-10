@@ -17,6 +17,6 @@ package object config {
 
   private def isHttpWithHost(uri: Uri): Boolean =
     uri.scheme.exists(scheme => scheme == Uri.Scheme.http || scheme == Uri.Scheme.https) &&
-      uri.host.exists(_.value.nonEmpty)
+    uri.host.exists(_.value.nonEmpty)
 
 }

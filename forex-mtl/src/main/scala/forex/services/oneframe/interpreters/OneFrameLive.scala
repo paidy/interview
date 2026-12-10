@@ -57,13 +57,11 @@ class OneFrameLive[F[_]: Temporal](
       errorResponseDecoder.decodeJson(json) match {
         case Right(errorResponse) => Error.Rejected(errorResponse.error.take(maxRejectionLength)).asLeft
         case Left(_)              => unexpected(neitherShape)
-      }
-    else if (json.isArray)
+      } else if (json.isArray)
       Decoder[List[Rate]].decodeJson(json) match {
         case Right(rates)  => ratesFor(pairs, rates)
         case Left(failure) => unexpected(s"Unreadable rate at ${CursorOp.opsToPath(failure.history)}")
-      }
-    else unexpected(neitherShape)
+      } else unexpected(neitherShape)
 
   private def ratesFor(pairs: NonEmptyList[Rate.Pair], rates: List[Rate]): Error Either NonEmptyList[Rate] = {
     val ratesByPair = rates.map(rate => rate.pair -> rate).toMap

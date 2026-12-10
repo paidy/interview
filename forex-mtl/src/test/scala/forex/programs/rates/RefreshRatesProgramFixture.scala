@@ -58,7 +58,7 @@ trait RefreshRatesProgramFixture extends SamplePairs { this: Assertions =>
     override def get(pairs: NonEmptyList[Rate.Pair]): IO[Either[OneFrameError, NonEmptyList[Rate]]] =
       for {
         now <- IO.monotonic
-        _   <- calledAt.update(_ :+ (now - startedAt))
+        _ <- calledAt.update(_ :+ (now - startedAt))
         answer <- script.modify {
                    case Nil          => (Nil, failed)
                    case next :: rest => (rest, next)
@@ -73,16 +73,16 @@ trait RefreshRatesProgramFixture extends SamplePairs { this: Assertions =>
     TestControl
       .executeEmbed(
         for {
-          _         <- IO.sleep(startDelay)
+          _ <- IO.sleep(startDelay)
           startedAt <- IO.monotonic
-          answers   <- Ref.of[IO, List[Answer]](script.toList)
-          calledAt  <- Ref.of[IO, Vector[FiniteDuration]](Vector.empty)
-          oneFrame  = new ScriptedOneFrame(startedAt, answers, calledAt)
-          cache     <- Interpreters.emptyInMemory[IO]
-          program   <- RefreshRatesProgram.make[IO](oneFrame, cache, NonEmptyList.of(usdJpy, eurGbp), config)
-          result    <- use(program)
-          calls     <- oneFrame.calls
-          stored    <- List(usdJpy, eurGbp).traverse(cache.get)
+          answers <- Ref.of[IO, List[Answer]](script.toList)
+          calledAt <- Ref.of[IO, Vector[FiniteDuration]](Vector.empty)
+          oneFrame = new ScriptedOneFrame(startedAt, answers, calledAt)
+          cache <- Interpreters.emptyInMemory[IO]
+          program <- RefreshRatesProgram.make[IO](oneFrame, cache, NonEmptyList.of(usdJpy, eurGbp), config)
+          result <- use(program)
+          calls <- oneFrame.calls
+          stored <- List(usdJpy, eurGbp).traverse(cache.get)
         } yield (result, calls, stored)
       )
       .unsafeRunSync()
@@ -91,9 +91,9 @@ trait RefreshRatesProgramFixture extends SamplePairs { this: Assertions =>
       program: RefreshRatesAlgebra[IO]
   ): IO[Outcome[IO, Throwable, Nothing]] =
     for {
-      fiber   <- program.refreshForever.start
-      _       <- IO.sleep(duration)
-      _       <- fiber.cancel
+      fiber <- program.refreshForever.start
+      _ <- IO.sleep(duration)
+      _ <- fiber.cancel
       outcome <- fiber.join
     } yield outcome
 

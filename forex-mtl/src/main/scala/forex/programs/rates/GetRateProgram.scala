@@ -19,7 +19,7 @@ class GetRateProgram[F[_]: Apply: Clock](
 
   private def freshRate(cached: Option[Rate], now: FiniteDuration): Error Either Rate =
     cached match {
-      case None       => Left(Error.RateNotAvailableYet)
+      case None => Left(Error.RateNotAvailableYet)
       case Some(rate) =>
         val age = (now.toMillis - rate.timestamp.value.toInstant.toEpochMilli).millis
         if (age > maxAge) Left(Error.StaleRate(age)) else Right(rate)

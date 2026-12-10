@@ -20,8 +20,8 @@ trait GetRateProgramFixture extends SamplePairs {
   protected val maxAge = 5.minutes
 
   protected implicit val fixedClock: Clock[IO] = new Clock[IO] {
-    override def applicative: Applicative[IO]  = Applicative[IO]
-    override def realTime: IO[FiniteDuration]  = IO.pure(now.toEpochMilli.millis)
+    override def applicative: Applicative[IO] = Applicative[IO]
+    override def realTime: IO[FiniteDuration] = IO.pure(now.toEpochMilli.millis)
     override def monotonic: IO[FiniteDuration] =
       IO.raiseError(new IllegalStateException("the real time must be read"))
   }

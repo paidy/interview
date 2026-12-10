@@ -59,12 +59,12 @@ object Module {
       .resource
 
     for {
-      client       <- httpClient
-      ratesCache   <- Resource.eval(services.rates.Interpreters.emptyInMemory[F])
-      pairs        <- Resource.eval(pairsToRefresh[F])
-      oneFrame     = services.oneframe.Interpreters.live(client, config.oneFrame, config.rates.requestTimeout)
+      client <- httpClient
+      ratesCache <- Resource.eval(services.rates.Interpreters.emptyInMemory[F])
+      pairs <- Resource.eval(pairsToRefresh[F])
+      oneFrame = services.oneframe.Interpreters.live(client, config.oneFrame, config.rates.requestTimeout)
       refreshRates <- Resource.eval(RefreshRatesProgram.make[F](oneFrame, ratesCache, pairs, config.rates))
-      _            <- Resource.eval(refreshRates.refresh)
+      _ <- Resource.eval(refreshRates.refresh)
     } yield new Module[F](config, ratesCache, refreshRates)
   }
 

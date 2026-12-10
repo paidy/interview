@@ -25,7 +25,7 @@ class RatesHttpRoutes[F[_]: Monad](rates: GetRateAlgebra[F]) extends Http4sDsl[F
   private val httpRoutes: HttpRoutes[F] = HttpRoutes.of[F] {
     case GET -> Root :? FromQueryParam(from) +& ToQueryParam(to) =>
       parseRequest(from, to) match {
-        case Left(message)  => BadRequest(ErrorResponse(message))
+        case Left(message) => BadRequest(ErrorResponse(message))
         case Right(request) =>
           rates.get(request).flatMap {
             case Right(rate) => Ok(rate.asGetApiResponse)
@@ -52,7 +52,7 @@ class RatesHttpRoutes[F[_]: Monad](rates: GetRateAlgebra[F]) extends Http4sDsl[F
       param: Option[ValidatedNel[ParseFailure, Currency]]
   ): ValidatedNel[String, Currency] =
     param match {
-      case None            => s"Missing query parameter '$name'".invalidNel
+      case None => s"Missing query parameter '$name'".invalidNel
       case Some(validated) =>
         validated.leftMap(_.map { failure =>
           s"${failure.sanitized} for query parameter '$name', supported currencies: $supportedCurrencies"

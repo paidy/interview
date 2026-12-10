@@ -29,17 +29,17 @@ trait GetRateProgramFixture extends SamplePairs {
   protected def rateFor(pair: Rate.Pair, age: FiniteDuration): Rate =
     Rate(pair, Price(BigDecimal("0.85")), Timestamp(now.minusMillis(age.toMillis).atOffset(ZoneOffset.UTC)))
 
-  protected def serviceWithRatesAged(age: FiniteDuration): RatesCacheAlgebra[IO] = new RatesCacheAlgebra[IO] {
+  protected def cacheWithRatesAged(age: FiniteDuration): RatesCacheAlgebra[IO] = new RatesCacheAlgebra[IO] {
     override def get(pair: Rate.Pair): IO[Option[Rate]]   = IO.pure(Some(rateFor(pair, age)))
     override def put(rates: NonEmptyList[Rate]): IO[Unit] = IO.unit
   }
 
-  protected val emptyService = new RatesCacheAlgebra[IO] {
+  protected val emptyCache = new RatesCacheAlgebra[IO] {
     override def get(pair: Rate.Pair): IO[Option[Rate]]   = IO.pure(None)
     override def put(rates: NonEmptyList[Rate]): IO[Unit] = IO.unit
   }
 
-  protected def getEurGbp(service: RatesCacheAlgebra[IO]): Either[Error, Rate] =
-    GetRateProgram[IO](service, maxAge).get(GetRatesRequest(eurGbp)).unsafeRunSync()
+  protected def getEurGbp(cache: RatesCacheAlgebra[IO]): Either[Error, Rate] =
+    GetRateProgram[IO](cache, maxAge).get(GetRatesRequest(eurGbp)).unsafeRunSync()
 
 }

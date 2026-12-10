@@ -12,7 +12,7 @@ import cats.syntax.traverse._
 import forex.config.RatesConfig
 import forex.domain.{ Price, Rate, SamplePairs, Timestamp }
 import forex.services.oneframe.OneFrameAlgebra
-import forex.services.oneframe.errors.Error
+import forex.services.oneframe.errors.{ Error => OneFrameError }
 import forex.services.rates.Interpreters
 import org.scalatest.Assertions
 import org.typelevel.log4cats.Logger
@@ -32,7 +32,7 @@ trait RefreshRatesProgramFixture extends SamplePairs { this: Assertions =>
   protected def rateFor(pair: Rate.Pair) = Rate(pair, Price(BigDecimal("0.71")), timestamp)
   protected val bothRatesStored          = List(Some(rateFor(usdJpy)), Some(rateFor(eurGbp)))
   protected val nothingStored            = List(None, None)
-  protected val failure                  = Error.Rejected("Quota reached")
+  protected val failure                  = OneFrameError.Rejected("Quota reached")
 
   protected val interval   = 4.minutes
   protected val retryDelay = 30.seconds
@@ -55,7 +55,7 @@ trait RefreshRatesProgramFixture extends SamplePairs { this: Assertions =>
 
     def calls: IO[Vector[FiniteDuration]] = calledAt.get
 
-    override def get(pairs: NonEmptyList[Rate.Pair]): IO[Either[Error, NonEmptyList[Rate]]] =
+    override def get(pairs: NonEmptyList[Rate.Pair]): IO[Either[OneFrameError, NonEmptyList[Rate]]] =
       for {
         now <- IO.monotonic
         _   <- calledAt.update(_ :+ (now - startedAt))

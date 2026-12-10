@@ -21,7 +21,9 @@ cannot be provided.
 - A repeated query parameter uses its first value.
 - A 503 does not expose details of the upstream failure.
 - Freshness is judged by One-Frame's `time_stamp`, not by when we fetched the
-  rate.
+  rate. It is compared with our own clock, so the two clocks are assumed to
+  agree to within a few seconds; locally they differed by about 10 ms. A
+  One-Frame clock running behind ours would make rates look stale early.
 - All pairs are fetched in one One-Frame request. Beyond 18 currencies the
   fetch would have to be split, with each request counting against the quota.
 

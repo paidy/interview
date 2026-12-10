@@ -10,14 +10,14 @@ import cats.effect.testkit.TestControl
 import cats.effect.unsafe.implicits.global
 import cats.syntax.traverse._
 import forex.config.RatesConfig
-import forex.domain.{ Currency, Price, Rate, Timestamp }
+import forex.domain.{ Price, Rate, SamplePairs, Timestamp }
 import forex.services.{ OneFrameService, RatesServices }
 import forex.services.oneframe.errors.Error
 import org.scalatest.Assertions
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.noop.NoOpLogger
 
-trait RefreshRatesProgramFixture { this: Assertions =>
+trait RefreshRatesProgramFixture extends SamplePairs { this: Assertions =>
 
   protected implicit val logger: Logger[IO] = NoOpLogger[IO]
 
@@ -26,9 +26,6 @@ trait RefreshRatesProgramFixture { this: Assertions =>
   protected val ok                             = Answer(succeeds = true, takes = Duration.Zero)
   protected val failed                         = Answer(succeeds = false, takes = Duration.Zero)
   protected def okAfter(takes: FiniteDuration) = Answer(succeeds = true, takes = takes)
-
-  protected val usdJpy = Rate.Pair.of(Currency.USD, Currency.JPY).get
-  protected val eurGbp = Rate.Pair.of(Currency.EUR, Currency.GBP).get
 
   protected val timestamp                = Timestamp(OffsetDateTime.parse("2026-12-09T17:05:24Z"))
   protected def rateFor(pair: Rate.Pair) = Rate(pair, Price(BigDecimal("0.71")), timestamp)

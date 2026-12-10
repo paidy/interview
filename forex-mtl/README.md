@@ -1,49 +1,80 @@
 # Forex proxy
 
-A local proxy for exchange rates, backed by One-Frame. See [Forex.md](../Forex.md).
+A local proxy for exchange rates backed by One-Frame, for the exercise in
+[Forex.md](../Forex.md).
 
 ## Running
 
-Built and tested with JDK 11.
+Tested with JDK 11; the scaffold's sbt 1.8.0 does not start on JDK 27.
 
 ```
 docker run -p 8081:8080 paidyinc/one-frame   # One-Frame on 8081
 sbt run                                      # the proxy on 8080
 curl 'localhost:8080/rates?from=USD&to=JPY'
-sbt test
 ```
 
-Settings are in `src/main/resources/application.conf`. The One-Frame token can
-be overridden with the `ONE_FRAME_TOKEN` environment variable.
+`ONE_FRAME_TOKEN` overrides the token from `application.conf`.
 
-## How it works
+## Approach
 
-A background refresh fetches all 72 pairs from One-Frame in one call and
-stores them in memory. Requests are answered from memory, so their number does
-not affect the One-Frame quota.
+The proxy is meant to be called by other internal services, so it favours
+availability and fast answers: no request waits for One-Frame.
 
-| Setting (`app.rates`) | Default | Meaning |
+Every 3 minutes one call fetches all 72 pairs from One-Frame into memory.
+Requests are answered from memory, and a rate older than 5 minutes is not
+served. That is 481 One-Frame calls a day, or 962 if every refresh needs its
+retry, whatever the number of requests.
+
+## Decisions
+
+- **All pairs on a schedule, not a pair on demand.** One call returns every
+  pair, so the cost is fixed. On demand, 72 pairs in 288 five-minute windows
+  could need 20,736 calls a day.
+- **Freshness by One-Frame's `time_stamp`, not by cache age.** The timestamp
+  says when the rate was produced, which is what the 5-minute rule is about.
+- **All rates or none, not a partial update.** One missing or unreadable
+  pair fails the whole fetch, so the cached rates always come from a single
+  One-Frame answer.
+- **One retry after a fixed delay, not a backoff.** The quota has room for one
+  retry per refresh, so there is nothing to back off from.
+- **A rate from a currency to itself is a 400, not 1.** One-Frame has no such
+  rate, and answering 1 would mean inventing a timestamp too.
+- **The first refresh runs before the server listens, not after.** A normal
+  start never answers 503; a start with One-Frame down takes 60 to 80
+  seconds and then answers 503 until a refresh succeeds.
+- **Cats Effect 3, not the scaffold's 2**, for `TestControl`, which runs the
+  refresh timing tests on a virtual clock.
+
+## Settings
+
+Under `app.rates` in `application.conf`:
+
+| Setting | Default | Why |
 |---|---|---|
-| `max-age` | 5 minutes | older rates are not served |
-| `refresh-interval` | 4 minutes | time between refreshes, at a fixed rate |
-| `request-timeout` | 10 seconds | for one One-Frame call |
-| `max-retries` | 1 | retries of a failed refresh |
-| `retry-delay` | 30 seconds | wait before a retry |
-| `daily-quota` | 1000 | One-Frame calls allowed per day |
+| `max-age` | 5 minutes | from the brief |
+| `daily-quota` | 1000 | from the brief |
+| `request-timeout` | 10 seconds | for one whole call; a guess, One-Frame answered in 15 ms locally |
+| `max-retries` | 1 | a second retry does not fit the quota |
+| `retry-delay` | 60 seconds | rides out an outage of about a minute |
+| `refresh-interval` | 3 minutes | the shortest round value for which a retry fits the quota |
 
-The configuration does not load unless these hold, where a failed refresh
-takes at most `window = (max-retries + 1) * request-timeout + max-retries *
-retry-delay`, 50 seconds by default:
+The configuration fails to load unless these hold:
 
-- `window < refresh-interval`: retries finish before the next refresh.
-- `refresh-interval + window < max-age`: a retry still lands before the cached
-  rates turn stale (4:50 < 5:00).
-- `(refreshes per day + 1) * (max-retries + 1) <= daily-quota`: at most
-  361 * 2 = 722 calls a day, assuming every call counts, failed ones included.
+    attempts = max-retries + 1
+    window   = attempts * request-timeout + max-retries * retry-delay
 
-If a refresh and its retry both fail, the cached rates turn stale and the
-service answers 503 until the next refresh succeeds. The defaults are a
-starting point; the right values are best found by observing the real service.
+    window < refresh-interval                                      80 s < 180 s
+    refresh-interval + window < max-age                            260 s < 300 s
+    (24 hours / refresh-interval + 1) * attempts <= daily-quota    962 <= 1000
+
+So a refresh and its retries finish before the next refresh and before the
+cached rates turn stale, and the quota holds even if every refresh uses all
+its attempts. If a refresh and its retry both fail, the service answers 503
+once the rates are 5 minutes old, until the next refresh, about a minute.
+
+A 4-minute interval with a 30-second delay leaves more spare quota (722
+calls) but makes that 503 last about three minutes. A 2-minute interval with
+no retries (721 calls) survives one failed refresh without a 503.
 
 ## API
 
@@ -53,52 +84,45 @@ starting point; the right values are best found by observing the real service.
 {"from":"USD","to":"JPY","price":0.71810472,"timestamp":"2019-01-01T00:00:00Z"}
 ```
 
-Errors are `{"error": "<message>"}`: 400 for invalid input, 503 when the rate
-cannot be provided.
+Errors are `{"error": "<message>"}`: 400 when `from` or `to` is missing, not a
+supported currency, or the same as the other; 503 when there is no rate
+younger than `max-age`.
 
 ## Assumptions
 
-- Supported currencies are the nine the scaffold defines; the brief does not
-  list them. Codes are case-insensitive.
-- A rate from a currency to itself is a 400. One-Frame has no such rate.
-- A repeated query parameter uses its first value.
-- A 503 does not expose details of the upstream failure.
-- Freshness is judged by One-Frame's `time_stamp`, not by when we fetched the
-  rate. It is compared with our own clock, so the two clocks are assumed to
-  agree to within a few seconds; locally they differed by about 10 ms. A
-  One-Frame clock running behind ours would make rates look stale early.
-- All pairs are fetched in one One-Frame request. Beyond 18 currencies the
-  fetch would have to be split, with each request counting against the quota.
-- A One-Frame call is assumed to finish within `request-timeout`. The HTTP
-  client applies that timeout to waiting for the response and again to reading
-  the body, and connecting has its own 10-second limit, so a call that is slow
-  at every stage can take longer.
-- The service starts listening only after its first refresh. With One-Frame
-  down that takes until the retries are used up, 30 to 50 seconds by default,
-  and it then answers 503 until a refresh succeeds.
-
-## Scope
-
-The service is one process with an in-memory cache. It was not split into
-separately deployable components or containerised, to keep it local and
-simple.
+1. The supported currencies are the nine in the scaffold; the brief does not
+   list them.
+2. Every One-Frame call counts against the quota, failed ones included.
+   Calls rejected for an invalid pair or a bad token were observed not to.
+3. The proxy's clock and One-Frame's agree; locally they differed by 10 ms.
+   With One-Frame more than 40 seconds behind, rates could turn stale while
+   a refresh is being retried. With it ahead, rates would be served that
+   much longer than 5 minutes.
+4. If `from` or `to` is given more than once, the first value is used and
+   the others are ignored.
 
 ## One-Frame, as observed
 
 - Errors come back as HTTP 200 with `{"error": ...}`, so failure is detected
   from the body.
-- A pair it has no rate for (such as USDUSD) is omitted silently, so the client
-  checks that every requested pair is present.
-- `time_stamp` is the current time on every call.
-- One request takes at most 339 pairs; 340 gives a 400 with an empty body. That
-  covers up to 18 currencies (306 pairs). The nine supported need 72.
-- Past the quota it answers `{"error": "Quota reached"}`. A batch of pairs
-  counts as one call. Rejected calls (invalid pair, bad token) did not count.
+- A pair it has no rate for, such as USDUSD, is omitted silently, so the
+  client checks that every requested pair is present.
+- A request counts as one call whatever the number of pairs. Its request
+  line is limited to about 4,096 bytes, which is 339 pairs, enough for 18
+  currencies.
+- Past the quota the answer is `{"error": "Quota reached"}`.
 
 ## Future work
 
-- A shared cache and a single refresher, so that several instances can use one
-  token. Today each instance refreshes by itself; two could exceed the quota.
-- One overall timeout for a One-Frame call.
-- Splitting the fetch into several requests beyond 18 currencies.
-- Allowing for a difference between our clock and One-Frame's.
+For production, the refreshing and the API would be separate components
+sharing a store such as Redis. More than one worker would refresh the rates,
+with a distributed scheduling mechanism making sure only one does each
+refresh. The quota count would live in the store, shared and kept across
+restarts. API servers would only read the stored rates and scale
+independently. The store then becomes critical; how redundant it must be
+depends on the availability required.
+
+Smaller items: retrying only when the cached rates are about to turn stale,
+from a separate daily budget of retries; splitting the fetch beyond 18
+currencies; judging freshness by fetch time as well as by One-Frame's
+`time_stamp`.

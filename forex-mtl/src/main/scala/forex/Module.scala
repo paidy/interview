@@ -19,7 +19,7 @@ import org.typelevel.log4cats.slf4j.Slf4jLogger
 class Module[F[_]: Temporal](
     config: ApplicationConfig,
     ratesCache: RatesCacheAlgebra[F],
-    val refreshRates: RefreshRatesAlgebra[F]
+    refreshRates: RefreshRatesAlgebra[F]
 ) {
 
   private val ratesProgram: GetRateAlgebra[F] = GetRateProgram[F](ratesCache, config.rates.maxAge)
@@ -42,6 +42,8 @@ class Module[F[_]: Temporal](
   private val http: HttpRoutes[F] = ratesHttpRoutes
 
   val httpApp: HttpApp[F] = appMiddleware(routesMiddleware(http).orNotFound)
+
+  def refreshForever: F[Nothing] = refreshRates.refreshForever
 
 }
 

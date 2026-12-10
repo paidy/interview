@@ -4,8 +4,6 @@ import java.net.ConnectException
 import java.time.OffsetDateTime
 import java.util.concurrent.TimeoutException
 
-import scala.concurrent.duration._
-
 import cats.data.NonEmptyList
 import cats.effect.{ IO, Ref, Resource }
 import cats.effect.unsafe.implicits.global
@@ -23,7 +21,7 @@ import org.typelevel.ci.CIString
 
 class OneFrameLiveSpec extends AnyFunSuite with Matchers with GivenWhenThen {
 
-  private val config = OneFrameConfig(uri"http://one-frame.test:8081", "secret-token", 10.seconds)
+  private val config = OneFrameConfig(uri"http://one-frame.test:8081", "secret-token")
 
   private def timestamp(value: String): Timestamp = Timestamp(OffsetDateTime.parse(value))
 
